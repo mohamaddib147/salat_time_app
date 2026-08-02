@@ -14,7 +14,7 @@ class QuranProvider extends ChangeNotifier {
   }
 
   int _currentPage = 1;
-  List<int> _bookmarks = [];
+  List<VerseRef> _verseBookmarks = [];
 
   // Settings
   String _font = 'uthman'; // uthman, kfgqpc_an, kufi_ext, kufi_sty, ksa, ksa_heading, amiri, notonaskh, aref
@@ -27,7 +27,7 @@ class QuranProvider extends ChangeNotifier {
   bool _verseEndArabicNumerals = true;
 
   int get currentPage => _currentPage;
-  List<int> get bookmarks => List.unmodifiable(_bookmarks);
+  List<VerseRef> get verseBookmarks => List.unmodifiable(_verseBookmarks);
 
   String get font => _font;
   double get fontSize => _fontSize;
@@ -39,7 +39,7 @@ class QuranProvider extends ChangeNotifier {
   bool get verseEndArabicNumerals => _verseEndArabicNumerals;
 
   Future<void> _init() async {
-    _bookmarks = await storage.loadBookmarks();
+    _verseBookmarks = await storage.loadVerseBookmarks();
     final last = await storage.loadLastPage();
     if (last != null && last >= 1 && last <= 604) {
       _currentPage = last;
@@ -65,22 +65,22 @@ class QuranProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool isBookmarked(int page) => _bookmarks.contains(page);
+  bool isVerseBookmarked(int surah, int ayah) => _verseBookmarks.contains((surah, ayah));
 
-  void toggleBookmark(int page) {
-    if (isBookmarked(page)) {
-      _bookmarks.remove(page);
+  void toggleVerseBookmark(int surah, int ayah) {
+    final ref = (surah, ayah);
+    if (_verseBookmarks.contains(ref)) {
+      _verseBookmarks.remove(ref);
     } else {
-      _bookmarks.add(page);
-      _bookmarks.sort();
+      _verseBookmarks.add(ref);
     }
-    storage.saveBookmarks(_bookmarks);
+    storage.saveVerseBookmarks(_verseBookmarks);
     notifyListeners();
   }
 
-  void removeBookmark(int page) {
-    _bookmarks.remove(page);
-    storage.saveBookmarks(_bookmarks);
+  void removeVerseBookmark(int surah, int ayah) {
+    _verseBookmarks.remove((surah, ayah));
+    storage.saveVerseBookmarks(_verseBookmarks);
     notifyListeners();
   }
 

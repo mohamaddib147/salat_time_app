@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:quran/quran.dart' as quran;
 import 'quran_provider.dart';
 import 'quran_reader_screen.dart';
+import '../widgets/app_background.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -53,7 +54,8 @@ class _SearchScreenState extends State<SearchScreen> {
           ),
         ],
       ),
-      body: _q.isEmpty
+      body: AppBackground(
+        child: _q.isEmpty
           ? const Center(child: Text('Type to search'))
           : ListView.separated(
               itemCount: results.length + 1,
@@ -61,7 +63,7 @@ class _SearchScreenState extends State<SearchScreen> {
               itemBuilder: (context, i) {
                 if (i == 0) {
                   return ListTile(
-                    tileColor: Colors.teal.withValues(alpha: 0.06),
+                    tileColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.06),
                     title: Text('Matches: ${results.length}'),
                     subtitle: Text(_arabic ? 'Arabic text' : 'Translation: ${provider.translationCode}'),
                   );
@@ -101,6 +103,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 );
               },
             ),
+      ),
     );
   }
 }

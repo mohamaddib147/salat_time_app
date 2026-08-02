@@ -47,6 +47,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
         final baseTextStyle = _fontFromProvider(provider);
         final bg = isDark ? const Color(0xFF121212) : Colors.white;
         final fg = isDark ? Colors.white : Colors.black;
+        final accent = Theme.of(context).colorScheme.primary;
   return Scaffold(
           backgroundColor: bg,
           appBar: AppBar(
@@ -132,11 +133,20 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                   MaterialPageRoute(builder: (_) => const QuranSettingsScreen()),
                 ),
               ),
-              // Removed per-verse clutter: rely on bottom audio bar for playback
-              IconButton(
-                icon: Icon(provider.isBookmarked(currentPage) ? Icons.bookmark : Icons.bookmark_border),
-                onPressed: () => provider.toggleBookmark(currentPage),
-              ),
+              // Bookmarks the first verse on this page (a precise surah+ayah
+              // reference, shown with its own text on the Saved screen).
+              Builder(builder: (context) {
+                final refs = provider.service.getPageVerseRefs(currentPage);
+                if (refs.isEmpty) return const SizedBox.shrink();
+                final s = refs.first['surah'] as int;
+                final a = refs.first['ayah'] as int;
+                final bookmarked = provider.isVerseBookmarked(s, a);
+                return IconButton(
+                  tooltip: bookmarked ? 'Remove bookmark' : 'Bookmark this page',
+                  icon: Icon(bookmarked ? Icons.bookmark : Icons.bookmark_border),
+                  onPressed: () => provider.toggleVerseBookmark(s, a),
+                );
+              }),
             ],
           ),
           body: PageView.builder(
@@ -158,7 +168,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         decoration: BoxDecoration(
-                          border: Border(bottom: BorderSide(color: Colors.teal.withValues(alpha: 0.2))),
+                          border: Border(bottom: BorderSide(color: accent.withValues(alpha: 0.2))),
                         ),
                         child: Text('Juz $juz • Page $page',
                             textAlign: TextAlign.center,
@@ -224,8 +234,8 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                                         textAlign: TextAlign.right,
                                         text: TextSpan(
                                           style: baseTextStyle.copyWith(
-                                            color: isCurrentFromAudio ? Colors.teal : fg,
-                                            backgroundColor: isCurrentFromAudio ? Colors.teal.withValues(alpha: 0.08) : null,
+                                            color: isCurrentFromAudio ? accent : fg,
+                                            backgroundColor: isCurrentFromAudio ? accent.withValues(alpha: 0.08) : null,
                                           ),
                                           children: [
                                             TextSpan(text: '${text.trim()} '),
@@ -322,6 +332,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
   }
 
   Widget _ayahMarker(int ayah, QuranProvider p) {
+    final accent = Theme.of(context).colorScheme.primary;
     if (p.marker == 'ornate') {
       return Container(
         margin: const EdgeInsetsDirectional.only(start: 6),
@@ -339,9 +350,9 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.teal, width: 1.2),
+        border: Border.all(color: accent, width: 1.2),
       ),
-      child: Text('$ayah', style: GoogleFonts.amiri(fontSize: 14, color: Colors.teal[800])),
+      child: Text('$ayah', style: GoogleFonts.amiri(fontSize: 14, color: accent)),
     );
   }
 
@@ -399,6 +410,7 @@ class _AudioControlBar extends StatelessWidget {
         final isDark = provider.theme == 'dark';
         final bg = isDark ? const Color(0xFF1E1E1E) : Colors.white;
         final fg = isDark ? Colors.white : Colors.black87;
+        final accent = Theme.of(context).colorScheme.primary;
         final s = audio.currentSurah;
         final v = audio.currentAyah;
         final label = s == null
@@ -427,7 +439,7 @@ class _AudioControlBar extends StatelessWidget {
                     tooltip: audio.isPlaying ? 'Pause' : (audio.isPaused ? 'Resume' : 'Play'),
                     icon: Icon(
                       audio.isPlaying ? Icons.pause_circle : Icons.play_circle,
-                      color: Colors.teal,
+                      color: accent,
                       size: 28,
                     ),
                     onPressed: () async {
@@ -459,12 +471,12 @@ class _AudioControlBar extends StatelessWidget {
                   ),
                   IconButton(
                     tooltip: 'Next Ayah',
-                    icon: const Icon(Icons.skip_next, color: Colors.teal, size: 28),
+                    icon: Icon(Icons.skip_next, color: accent, size: 28),
                     onPressed: audio.nextAyah,
                   ),
                   IconButton(
                     tooltip: 'Stop',
-                    icon: const Icon(Icons.stop_circle, color: Colors.teal, size: 26),
+                    icon: Icon(Icons.stop_circle, color: accent, size: 26),
                     onPressed: () => audio.stopAndClear(),
                   ),
                 ],
@@ -474,7 +486,7 @@ class _AudioControlBar extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: progress,
                   backgroundColor: isDark ? Colors.white10 : Colors.black12,
-                  valueColor: const AlwaysStoppedAnimation<Color>(Colors.teal),
+                  valueColor: AlwaysStoppedAnimation<Color>(accent),
                   minHeight: 3,
                 ),
               ),

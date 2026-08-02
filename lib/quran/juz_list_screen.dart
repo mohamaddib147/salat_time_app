@@ -1,77 +1,121 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:quran/quran.dart' as quran;
-import 'package:url_launcher/url_launcher.dart';
 import 'quran_provider.dart';
 import 'quran_reader_screen.dart';
 
-class JuzListScreen extends StatelessWidget {
-  const JuzListScreen({super.key});
+/// Embedded Juz list content (no own Scaffold/AppBar) - shown inside the
+/// Quran tab's Surah/Juz segmented toggle.
+class JuzListBody extends StatelessWidget {
+  const JuzListBody({super.key});
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<QuranProvider>();
     final items = List<int>.generate(quran.totalJuzCount, (i) => i + 1);
+    final currentJuz = provider.service.getJuzForPage(provider.currentPage);
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Juz (1–30)'),
-      ),
-      body: ListView.separated(
-        itemCount: items.length,
-        separatorBuilder: (_, __) => const Divider(height: 1),
-        itemBuilder: (context, i) {
-          final juz = items[i];
-          final startPage = provider.service.getFirstPageOfJuz(juz);
-          final endPage = juz < quran.totalJuzCount
-              ? (provider.service.getFirstPageOfJuz(juz + 1) - 1).clamp(1, quran.totalPagesCount)
-              : quran.totalPagesCount;
-          // Find starting (surah, ayah) of this Juz by scanning
-          int startSurah = 1;
-          int startAyah = 1;
-          outer:
-          for (int s = 1; s <= 114; s++) {
-            final count = quran.getVerseCount(s);
-            for (int v = 1; v <= count; v++) {
-              if (quran.getJuzNumber(s, v) == juz) {
-                startSurah = s;
-                startAyah = v;
-                break outer;
-              }
-            }
-          }
-          final surahName = quran.getSurahName(startSurah);
-          return ListTile(
-            leading: CircleAvatar(child: Text('$juz')),
-            title: Text('Juz $juz • p.$startPage-$endPage'),
-            subtitle: Text('Starts: $surahName $startAyah'),
-            trailing: Wrap(spacing: 8, children: [
-              IconButton(
-                tooltip: 'Open on Quran.com',
-                icon: const Icon(Icons.open_in_new),
-                onPressed: () async {
-                  final uri = Uri.parse(quran.getJuzURL(juz));
-                  if (await canLaunchUrl(uri)) {
-                    await launchUrl(uri, mode: LaunchMode.externalApplication);
-                  }
-                },
+    return ListView.separated(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      itemCount: items.length + 1,
+      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      itemBuilder: (context, i) {
+        if (i == 0) {
+          final startRef = provider.service.getJuzStartRef(currentJuz);
+          final range = provider.service.getJuzPageRange(currentJuz);
+          final endSurah = _surahAtPage(provider, range.end);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ChangeNotifierProvider.value(
+                    value: provider,
+                    child: QuranReaderScreen(startPage: range.start),
+                  ),
+                ),
               ),
-              const Icon(Icons.chevron_right),
-            ]),
-      onTap: () {
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      colorScheme.primaryContainer,
+                      Color.lerp(colorScheme.primaryContainer, Colors.black, 0.25)!,
+                    ],
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('CONTINUE READING',
+                              style: theme.textTheme.labelMedium
+                                  ?.copyWith(color: colorScheme.secondaryContainer, letterSpacing: 1.5)),
+                          const SizedBox(height: 4),
+                          Text('Juz $currentJuz',
+                              style: theme.textTheme.titleLarge
+                                  ?.copyWith(color: colorScheme.onPrimary, fontWeight: FontWeight.w700)),
+                          Text(
+                            '${quran.getSurahName(startRef.surah)} (Ayah ${startRef.ayah}) - ${quran.getSurahName(endSurah)}',
+                            style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onPrimary.withValues(alpha: 0.7)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    CircleAvatar(
+                      backgroundColor: colorScheme.secondaryContainer,
+                      child: Icon(Icons.play_arrow, color: colorScheme.onSecondaryContainer),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+
+        final juz = items[i - 1];
+        final startPage = provider.service.getFirstPageOfJuz(juz);
+        final endPage = provider.service.getLastPageOfJuz(juz);
+        final startRef = provider.service.getJuzStartRef(juz);
+        final endSurah = _surahAtPage(provider, endPage);
+        return Card(
+          child: ListTile(
+            leading: CircleAvatar(
+              backgroundColor: theme.colorScheme.surfaceContainerHigh,
+              child: Text('$juz', style: theme.textTheme.labelLarge),
+            ),
+            title: Text('${quran.getSurahName(startRef.surah)} ${startRef.ayah}'),
+            subtitle: Text('${quran.getSurahName(endSurah)} • Pg $startPage-$endPage'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
               Navigator.push(
                 context,
                 MaterialPageRoute(
                   builder: (_) => ChangeNotifierProvider.value(
                     value: provider,
-        child: QuranReaderScreen(startPage: startPage),
+                    child: QuranReaderScreen(startPage: startPage),
                   ),
                 ),
               );
             },
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
+  }
+
+  int _surahAtPage(QuranProvider provider, int page) {
+    return provider.service.getPageSurahInfo(page)['index'] as int;
   }
 }

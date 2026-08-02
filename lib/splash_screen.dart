@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'home_screen_new.dart';
+import 'widgets/brand_marks.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -9,11 +10,26 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
+class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+  late final Animation<double> _fade = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
+  late final Animation<double> _scale = Tween<double>(begin: 0.85, end: 1.0)
+      .animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutBack));
+
   @override
   void initState() {
     super.initState();
+    _controller.forward();
     _navigateToHome();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
   void _navigateToHome() {
@@ -29,41 +45,65 @@ class _SplashScreenState extends State<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
-      // --- Background ---
-      backgroundColor: Colors.green[800], // Darker green background
-
-      // --- Content ---
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // --- App Name with Shadow ---
-            Text(
-              'Salat Time', // Updated App Name
-              style: TextStyle(
-                fontSize: 42.0, // Slightly larger
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
-                // --- Adding Shadow ---
-                shadows: [
-                  Shadow(
-                    blurRadius: 10.0, // How much the shadow spreads
-                    color: Colors.black.withValues(alpha: 0.5), // Shadow color
-                    offset: const Offset(4.0, 4.0), // Shadow position (horizontal, vertical)
-                  ),
-                ],
-                // fontFamily: 'YourCustomFont', // Consider adding a nice font later
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Stitch-exported dusk gradient sky (deep emerald -> warm gold)
+          Image.asset('assets/images/splash_gradient.png', fit: BoxFit.cover),
+          Center(
+            child: FadeTransition(
+              opacity: _fade,
+              child: ScaleTransition(
+                scale: _scale,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 92,
+                      height: 92,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.14),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.3), width: 1.5),
+                      ),
+                      child: const Padding(
+                        padding: EdgeInsets.all(20),
+                        child: MosqueSilhouette(color: Colors.white),
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+                    Text(
+                      'Salat Time',
+                      style: theme.textTheme.displaySmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'A quiet moment of prayer.',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: Colors.white.withValues(alpha: 0.85),
+                      ),
+                    ),
+                    const SizedBox(height: 36),
+                    SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: CircularProgressIndicator(
+                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white.withValues(alpha: 0.85)),
+                        strokeWidth: 2.6,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 30), // Increased spacing
-            // Optional: Loading Indicator
-            CircularProgressIndicator(
-              valueColor: AlwaysStoppedAnimation<Color>(Colors.white.withValues(alpha: 0.8)),
-              strokeWidth: 3.0,
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

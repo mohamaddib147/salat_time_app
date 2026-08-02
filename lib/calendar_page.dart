@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:hijri/hijri_calendar.dart';
 import 'package:intl/intl.dart';
 import 'prayer_times_provider.dart';
+import 'widgets/app_background.dart';
 
 class DayPrayerTimes {
   final DateTime gregorianDate;
@@ -121,40 +122,24 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Prayer Calendar'),
-        flexibleSpace: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Colors.teal[700]!, Colors.green[800]!],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-          ),
-        ),
+        title: const Text('Prayer Calendar'),
       ),
-      body: Column(
-        children: [
-          _buildCalendarHeader(),
-          Expanded(
-            child: Card(
-              margin: EdgeInsets.all(8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: EdgeInsets.all(12),
-                    child: Text(
-                      'Monthly Prayer Schedule',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                  Expanded(child: _buildMonthlyTable()),
-                ],
+      body: AppBackground(
+        child: Column(
+          children: [
+            _buildCalendarHeader(),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: _buildMonthlyTable(),
+                ),
               ),
             ),
-          ),
-          // Removed per-day panel in favor of full monthly table
-        ],
+            const SizedBox(height: 12),
+          ],
+        ),
       ),
     );
   }
@@ -222,8 +207,9 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
         int selectedYear = _selectedHijriDate.hYear;
         int selectedMonth = _selectedHijriDate.hMonth;
 
+        final theme = Theme.of(context);
         return AlertDialog(
-          title: Text('Select Month & Year', style: TextStyle(color: Colors.teal[700])),
+          title: const Text('Select Month & Year'),
           content: SizedBox(
             width: double.maxFinite,
             child: Column(
@@ -264,11 +250,11 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
                         setState(() => selectedMonth = month);
                       },
                       child: Container(
-                        margin: EdgeInsets.all(4),
+                        margin: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
-                          color: isSelected ? Colors.teal.withValues(alpha: 0.2) : null,
+                          color: isSelected ? theme.colorScheme.primary.withValues(alpha: 0.2) : null,
                           border: Border.all(
-                            color: isSelected ? Colors.teal : Colors.transparent,
+                            color: isSelected ? theme.colorScheme.primary : Colors.transparent,
                           ),
                           borderRadius: BorderRadius.circular(8),
                         ),
@@ -289,11 +275,11 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
           ),
           actions: [
             TextButton(
-              child: Text('Cancel', style: TextStyle(color: Colors.grey[600])),
+              child: Text('Cancel', style: TextStyle(color: theme.colorScheme.onSurface.withValues(alpha: 0.6))),
               onPressed: () => Navigator.of(context).pop(),
             ),
             TextButton(
-              child: Text('OK', style: TextStyle(color: Colors.teal[700], fontWeight: FontWeight.bold)),
+              child: const Text('OK', style: TextStyle(fontWeight: FontWeight.bold)),
               onPressed: () {
                 Navigator.of(context).pop({
                   'year': selectedYear,
@@ -330,54 +316,63 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
   }
 
   Widget _buildCalendarHeader() {
-    return Container(
-      padding: EdgeInsets.all(16),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          IconButton(
-            icon: Icon(Icons.chevron_left),
-            onPressed: () async {
+    final theme = Theme.of(context);
+    final mutedColor = theme.colorScheme.onSurface.withValues(alpha: 0.6);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _circleNavButton(Icons.chevron_left, () async {
               await _goToPreviousMonth();
               setState(() {
                 _generateMonthData();
                 _generateMonthDays();
               });
-            },
-          ),
-          InkWell(
-            onTap: _showMonthYearPicker,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Column(
+            }),
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: _showMonthYearPicker,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
                   children: [
                     Text(
-                      '${_selectedHijriDate.hDay} ${_selectedHijriDate.getLongMonthName()} ${_selectedHijriDate.hYear}',
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                      '${_selectedHijriDate.getLongMonthName()} ${_selectedHijriDate.hYear}',
+                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                     ),
                     Text(
-                      DateFormat('d MMMM yyyy').format(_selectedGregorianDate),
-                      style: TextStyle(fontSize: 16, color: Colors.grey[600]),
+                      DateFormat('MMMM yyyy').format(_selectedGregorianDate).toUpperCase(),
+                      style: theme.textTheme.labelMedium?.copyWith(color: mutedColor, letterSpacing: 1.2),
                     ),
                   ],
                 ),
-                Icon(Icons.calendar_month, color: Colors.grey[600]),
-              ],
+              ),
             ),
-          ),
-          IconButton(
-            icon: Icon(Icons.chevron_right),
-            onPressed: () async {
+            _circleNavButton(Icons.chevron_right, () async {
               await _goToNextMonth();
               setState(() {
                 _generateMonthData();
                 _generateMonthDays();
               });
-            },
-          ),
-        ],
+            }),
+          ],
+        ),
       ),
+    );
+  }
+
+  Widget _circleNavButton(IconData icon, VoidCallback onPressed) {
+    final theme = Theme.of(context);
+    return CircleAvatar(
+      backgroundColor: theme.colorScheme.surfaceContainerLowest,
+      child: IconButton(icon: Icon(icon), onPressed: onPressed),
     );
   }
 
@@ -400,11 +395,12 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
         return FutureBuilder<List<DayPrayerTimes>>(
           future: future,
           builder: (context, snapshot) {
+            final theme = Theme.of(context);
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return Center(
+              return const Center(
                 child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: CircularProgressIndicator(valueColor: AlwaysStoppedAnimation<Color>(Colors.teal)),
+                  padding: EdgeInsets.all(16.0),
+                  child: CircularProgressIndicator(),
                 ),
               );
             }
@@ -412,18 +408,24 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
               return Center(
                 child: Padding(
                   padding: const EdgeInsets.all(16.0),
-                  child: Text('Failed to load month data', style: TextStyle(color: Colors.red)),
+                  child: Text('Failed to load month data', style: TextStyle(color: theme.colorScheme.error)),
                 ),
               );
             }
             final rows = snapshot.data ?? [];
 
-            final headerStyle = const TextStyle(fontWeight: FontWeight.bold);
+            final headerStyle = theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.onPrimaryContainer,
+              fontWeight: FontWeight.w700,
+            );
             Text cell(String text, {TextStyle? style}) => Text(text, overflow: TextOverflow.ellipsis, maxLines: 1, style: style);
+
+            final today = DateTime.now();
+            bool isToday(DateTime d) => d.year == today.year && d.month == today.month && d.day == today.day;
 
             final tableRows = <TableRow>[
               TableRow(
-                decoration: BoxDecoration(color: Colors.teal.withValues(alpha: 0.06)),
+                decoration: BoxDecoration(color: theme.colorScheme.primaryContainer),
                 children: [
                   for (final h in ['Date','Day','Hijri','Fajr','Shurouq','Dhuhr','Asr','Maghrib','Isha'])
                     Padding(padding: const EdgeInsets.all(8.0), child: cell(h, style: headerStyle)),
@@ -433,22 +435,27 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
                 final d = e.gregorianDate;
                 final h = e.hijriDate;
                 final t = e.prayerTimes;
+                final highlight = isToday(d);
                 String fmt(String? raw, String name) {
                   final s = raw?.toString();
                   if (s == null || s.isEmpty) return '-';
                   return provider.formatTime(s, prayerName: name);
                 }
+                final rowStyle = highlight
+                    ? TextStyle(fontWeight: FontWeight.w700, color: theme.colorScheme.onSecondaryContainer)
+                    : null;
                 return TableRow(
+                  decoration: highlight ? BoxDecoration(color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.4)) : null,
                   children: [
-                    Padding(padding: const EdgeInsets.all(8.0), child: cell(DateFormat('d').format(d))),
-                    Padding(padding: const EdgeInsets.all(8.0), child: cell(DateFormat('EEE').format(d))),
-                    Padding(padding: const EdgeInsets.all(8.0), child: cell('${h.hDay} ${h.getLongMonthName()}')),
-                    Padding(padding: const EdgeInsets.all(8.0), child: cell(fmt(t?['Fajr'], 'Fajr'))),
-                    Padding(padding: const EdgeInsets.all(8.0), child: cell(fmt(t?['Sunrise'], 'Sunrise'))),
-                    Padding(padding: const EdgeInsets.all(8.0), child: cell(fmt(t?['Dhuhr'], 'Dhuhr'))),
-                    Padding(padding: const EdgeInsets.all(8.0), child: cell(fmt(t?['Asr'], 'Asr'))),
-                    Padding(padding: const EdgeInsets.all(8.0), child: cell(fmt(t?['Maghrib'], 'Maghrib'))),
-                    Padding(padding: const EdgeInsets.all(8.0), child: cell(fmt(t?['Isha'], 'Isha'))),
+                    Padding(padding: const EdgeInsets.all(8.0), child: cell(DateFormat('d').format(d), style: rowStyle)),
+                    Padding(padding: const EdgeInsets.all(8.0), child: cell(DateFormat('EEE').format(d), style: rowStyle)),
+                    Padding(padding: const EdgeInsets.all(8.0), child: cell('${h.hDay} ${h.getLongMonthName()}', style: rowStyle)),
+                    Padding(padding: const EdgeInsets.all(8.0), child: cell(fmt(t?['Fajr'], 'Fajr'), style: rowStyle)),
+                    Padding(padding: const EdgeInsets.all(8.0), child: cell(fmt(t?['Sunrise'], 'Sunrise'), style: rowStyle)),
+                    Padding(padding: const EdgeInsets.all(8.0), child: cell(fmt(t?['Dhuhr'], 'Dhuhr'), style: rowStyle)),
+                    Padding(padding: const EdgeInsets.all(8.0), child: cell(fmt(t?['Asr'], 'Asr'), style: rowStyle)),
+                    Padding(padding: const EdgeInsets.all(8.0), child: cell(fmt(t?['Maghrib'], 'Maghrib'), style: rowStyle)),
+                    Padding(padding: const EdgeInsets.all(8.0), child: cell(fmt(t?['Isha'], 'Isha'), style: rowStyle)),
                   ],
                 );
               }),
@@ -460,7 +467,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
                 constraints: BoxConstraints(minWidth: MediaQuery.of(context).size.width),
                 child: SingleChildScrollView(
                   child: Table(
-                    border: TableBorder.all(color: Colors.grey.withValues(alpha: 0.25), width: 1),
+                    border: TableBorder.all(color: theme.colorScheme.outline.withValues(alpha: 0.3), width: 1),
                     defaultVerticalAlignment: TableCellVerticalAlignment.middle,
                     columnWidths: const {
                       0: FixedColumnWidth(56), // Date

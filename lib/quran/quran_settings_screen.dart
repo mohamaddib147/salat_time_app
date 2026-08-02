@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'quran_provider.dart';
+import '../widgets/app_background.dart';
 
 class QuranSettingsScreen extends StatelessWidget {
   const QuranSettingsScreen({super.key});
@@ -10,7 +11,8 @@ class QuranSettingsScreen extends StatelessWidget {
   return Consumer<QuranProvider>(builder: (context, provider, _) {
       return Scaffold(
         appBar: AppBar(title: Text('Quran Settings')),
-        body: ListView(
+        body: AppBackground(
+          child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
             Text('Font', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -118,6 +120,7 @@ class QuranSettingsScreen extends StatelessWidget {
               style: TextStyle(color: Colors.grey),
             ),
           ],
+          ),
         ),
       );
     });

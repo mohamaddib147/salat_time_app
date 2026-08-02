@@ -4,12 +4,10 @@ import 'splash_screen.dart';
 import 'prayer_times_provider.dart';
 // Quran imports
 import 'quran/quran_provider.dart';
-import 'quran/surah_list_screen.dart';
 import 'quran/quran_reader_screen.dart';
 import 'quran/bookmarks_screen.dart';
 import 'quran/search_screen.dart';
 import 'quran/quran_audio_provider.dart';
-import 'quran/juz_list_screen.dart';
 import 'quran/quran_settings_screen.dart';
 import 'services/notification_service.dart';
 import 'services/prayer_time_scheduler.dart';
@@ -55,10 +53,8 @@ class PrayerGuideApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         home: const SplashScreen(),
         routes: {
-          '/quran_list': (_) => const SurahListScreen(),
           '/bookmarks': (_) => const BookmarksScreen(),
           '/qsearch': (_) => const SearchScreen(),
-          '/juz': (_) => const JuzListScreen(),
           '/quran_settings': (_) => const QuranSettingsScreen(),
         },
         onGenerateRoute: (settings) {

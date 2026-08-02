@@ -4,89 +4,110 @@ import 'package:quran/quran.dart' as quran;
 import 'package:url_launcher/url_launcher.dart';
 import 'quran_provider.dart';
 import 'quran_reader_screen.dart';
-import 'quran_settings_screen.dart';
+import 'juz_list_screen.dart';
+import 'search_screen.dart';
+import 'bookmarks_screen.dart';
 
-class SurahListScreen extends StatelessWidget {
-  const SurahListScreen({super.key});
+/// Embedded content for the Quran tab (Surah/Juz segmented view). No own
+/// Scaffold/AppBar - lives under the shared shell header in [HomeScreen].
+class SurahListBody extends StatefulWidget {
+  const SurahListBody({super.key});
+
+  @override
+  State<SurahListBody> createState() => _SurahListBodyState();
+}
+
+class _SurahListBodyState extends State<SurahListBody> {
+  bool _showJuz = false;
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<QuranProvider>();
     final surahs = provider.service.getAllSurahs();
+    final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Surahs'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.list_alt),
-            tooltip: 'Juz List',
-            onPressed: () => Navigator.pushNamed(context, '/juz'),
+    return Column(
+      children: [
+        _lastReadCard(context, provider),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Surah')),
+                    ButtonSegment(value: true, label: Text('Juz')),
+                  ],
+                  selected: {_showJuz},
+                  onSelectionChanged: (s) => setState(() => _showJuz = s.first),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Search',
+                icon: const Icon(Icons.search),
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchScreen())),
+              ),
+              IconButton(
+                tooltip: 'Bookmarks',
+                icon: const Icon(Icons.bookmark_outline),
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BookmarksScreen())),
+              ),
+              IconButton(
+                tooltip: 'Go to Page / Juz / Surah / Ayah',
+                icon: const Icon(Icons.map_outlined),
+                onPressed: () => _showGoToDialog(context, provider),
+              ),
+            ],
           ),
-          IconButton(
-            icon: const Icon(Icons.map),
-            tooltip: 'Go to Juz / Surah / Ayah',
-            onPressed: () => _showGoToDialog(context, provider),
-          ),
-          IconButton(
-            icon: const Icon(Icons.settings),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const QuranSettingsScreen()),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.bookmark),
-            onPressed: () => Navigator.pushNamed(context, '/bookmarks'),
-          ),
-          IconButton(
-            icon: const Icon(Icons.search),
-            onPressed: () => Navigator.pushNamed(context, '/qsearch'),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          _lastReadTile(context, provider),
-          const Divider(height: 1),
-          Expanded(
-            child: ListView.separated(
-              itemCount: surahs.length,
-              separatorBuilder: (_, __) => const Divider(height: 1),
-              itemBuilder: (context, index) {
-                final s = surahs[index];
-                final idx = s['index'] as int;
-                final label = provider.service.getPlaceLabel(idx);
-                final range = provider.service.getSurahPageRange(idx);
-                return ListTile(
-                  title: Text('${s['index']}. ${s['englishName']}'),
-                  subtitle: Text('${s['name']} • ${s['verses']} verses • $label • p.${range.start}-${range.end}'),
-                  trailing: Wrap(spacing: 8, children: [
-                    IconButton(
-                      tooltip: 'Open on Quran.com',
-                      icon: const Icon(Icons.open_in_new),
-                      onPressed: () => _openSurahURL(idx),
-                    ),
-                    const Icon(Icons.chevron_right),
-                  ]),
-                  onTap: () {
-                    final page = s['startPage'] as int;
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => ChangeNotifierProvider.value(
-                          value: provider,
-                          child: QuranReaderScreen(startPage: page),
+        ),
+        Expanded(
+          child: _showJuz
+              ? const JuzListBody()
+              : ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  itemCount: surahs.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    final s = surahs[index];
+                    final idx = s['index'] as int;
+                    final label = provider.service.getPlaceLabel(idx);
+                    final range = provider.service.getSurahPageRange(idx);
+                    return Card(
+                      child: ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: theme.colorScheme.surfaceContainerHigh,
+                          child: Text('$idx', style: theme.textTheme.labelLarge),
                         ),
+                        title: Text('${s['index']}. ${s['englishName']}'),
+                        subtitle: Text('${s['name']} • ${s['verses']} verses • $label • p.${range.start}-${range.end}'),
+                        trailing: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                          IconButton(
+                            tooltip: 'Open on Quran.com',
+                            icon: const Icon(Icons.open_in_new),
+                            onPressed: () => _openSurahURL(idx),
+                          ),
+                          const Icon(Icons.chevron_right),
+                        ]),
+                        onTap: () {
+                          final page = s['startPage'] as int;
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => ChangeNotifierProvider.value(
+                                value: provider,
+                                child: QuranReaderScreen(startPage: page),
+                              ),
+                            ),
+                          );
+                        },
                       ),
                     );
                   },
-                );
-              },
-            ),
-          ),
-        ],
-      ),
+                ),
+        ),
+      ],
     );
   }
 
@@ -94,7 +115,7 @@ class SurahListScreen extends StatelessWidget {
     final juzCtrl = TextEditingController();
     final surahCtrl = TextEditingController();
     final ayahCtrl = TextEditingController();
-  final pageCtrl = TextEditingController();
+    final pageCtrl = TextEditingController();
 
     await showDialog(
       context: context,
@@ -106,7 +127,7 @@ class SurahListScreen extends StatelessWidget {
             children: [
               TextField(
                 controller: pageCtrl,
-                decoration: const InputDecoration(labelText: 'Page (1-604)')
+                decoration: const InputDecoration(labelText: 'Page (1-604)'),
               ),
               TextField(
                 controller: juzCtrl,
@@ -140,8 +161,7 @@ class SurahListScreen extends StatelessWidget {
                 int? targetPage;
                 if (page != null && page >= 1 && page <= 604) {
                   targetPage = page;
-                } else
-                if (juz != null && juz >= 1 && juz <= 30) {
+                } else if (juz != null && juz >= 1 && juz <= 30) {
                   targetPage = provider.service.getFirstPageOfJuz(juz);
                 } else if (surah != null && surah >= 1 && surah <= 114) {
                   final v = (ayah != null && ayah >= 1) ? ayah : 1;
@@ -169,24 +189,85 @@ class SurahListScreen extends StatelessWidget {
     );
   }
 
-  Widget _lastReadTile(BuildContext context, QuranProvider provider) {
+  Widget _lastReadCard(BuildContext context, QuranProvider provider) {
     final last = provider.currentPage; // already restored on provider init
-    return ListTile(
-      tileColor: Colors.teal.withValues(alpha: 0.06),
-      leading: const Icon(Icons.play_arrow, color: Colors.teal),
-      title: Text('Last read: Page $last', style: const TextStyle(fontWeight: FontWeight.w600)),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => ChangeNotifierProvider.value(
-              value: provider,
-              child: QuranReaderScreen(startPage: last),
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ChangeNotifierProvider.value(
+                value: provider,
+                child: QuranReaderScreen(startPage: last),
+              ),
+            ),
+          );
+        },
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                colorScheme.primaryContainer,
+                Color.lerp(colorScheme.primaryContainer, Colors.black, 0.25)!,
+              ],
             ),
           ),
-        );
-      },
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.menu_book, size: 14, color: colorScheme.onPrimary.withValues(alpha: 0.7)),
+                        const SizedBox(width: 6),
+                        Text(
+                          'LAST READ',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: colorScheme.onPrimary.withValues(alpha: 0.7),
+                            letterSpacing: 1.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      provider.service.getPageSurahInfo(last)['englishName'] as String,
+                      style: theme.textTheme.titleLarge?.copyWith(color: colorScheme.onPrimary, fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      'Page $last',
+                      style: theme.textTheme.bodyMedium?.copyWith(color: colorScheme.onPrimary.withValues(alpha: 0.7)),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                decoration: BoxDecoration(color: colorScheme.onPrimary, borderRadius: BorderRadius.circular(999)),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Continue', style: theme.textTheme.labelLarge?.copyWith(color: colorScheme.primaryContainer)),
+                    Icon(Icons.arrow_forward, size: 16, color: colorScheme.primaryContainer),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

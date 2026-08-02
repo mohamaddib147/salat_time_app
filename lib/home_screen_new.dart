@@ -7,10 +7,17 @@ import 'prayer_times_provider.dart';
 import 'calendar_page.dart';
 import 'settings_screen.dart';
 import 'quran/surah_list_screen.dart';
+import 'quran/bookmarks_screen.dart';
+import 'quran/search_screen.dart';
 import 'services/audio_service.dart';
 import 'services/permission_service.dart';
 import 'services/prayer_time_scheduler.dart';
 import 'services/widget_data_service.dart';
+import 'widgets/app_background.dart';
+import 'widgets/app_shell_header.dart';
+import 'widgets/fade_slide_in.dart';
+import 'widgets/next_prayer_hero_card.dart';
+import 'widgets/pulsing_glow.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -70,90 +77,139 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _openSearch() {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchScreen()));
+  }
+
+  void _openCalendar() {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const CalendarPage()));
+  }
+
+  void _openSaved() {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const BookmarksScreen()));
+  }
+
+  void _openSettings() {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()));
+  }
+
+  void _onNavTap(int i) {
+    switch (i) {
+      case 0:
+      case 1:
+        setState(() => _tab = i);
+        break;
+      case 2:
+        _openCalendar();
+        break;
+      case 3:
+        _openSaved();
+        break;
+      case 4:
+        _openSettings();
+        break;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_tab == 0 ? 'Prayer Times' : 'Quran'),
-        flexibleSpace: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Colors.teal[700]!, Colors.green[800]!],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+      body: AppBackground(
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              AppShellHeader(
+                onSearchTap: _openSearch,
+                onProfileTap: _openSettings,
+              ),
+              ScreenTitle(_tab == 0 ? 'Prayer' : 'Surah List'),
+              Expanded(
+                child: _tab == 0 ? _buildPrayerTab() : const SurahListBody(),
+              ),
+            ],
           ),
         ),
-        actions: _tab == 0
-            ? [
-                PopupMenuButton<String>(
-                  onSelected: (v) async {
-                    if (v == 'update_widget') {
-                      final provider = Provider.of<PrayerTimesProvider>(context, listen: false);
-                      try {
-                        await WidgetDataService.updateNextPrayerData(provider);
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Widget updated successfully')),
-                        );
-                      } catch (_) {
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Failed to update widget')),
-                        );
-                      }
-                    } else if (v == 'check_permissions') {
-                      await _checkPermissions();
-                    } else if (v == 'test_adhan') {
-                      // Ensure permissions
-                      final ok = await PermissionService().requestAllPermissions(context);
-                      if (!ok) return;
-                      if (!context.mounted) return;
-                      // Schedule a background test alarm in 1 minute for current/next prayer
-                      final provider = Provider.of<PrayerTimesProvider>(context, listen: false);
-                      final next = provider.nextPrayerName ?? 'Asr';
-                      await PrayerTimeScheduler.scheduleTestAlarm(delay: const Duration(minutes: 1), prayerName: next);
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Scheduled test Adhan for $next in 1 minute')),
-                      );
-                    }
-                  },
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(value: 'check_permissions', child: Text('Check Permissions')),
-                    PopupMenuItem(value: 'test_adhan', child: Text('Test Adhan (1 min)')),
-                    PopupMenuItem(value: 'update_widget', child: Text('Update Home Widget')),
-                  ],
-                ),
-                IconButton(
-                  icon: Icon(Icons.calendar_today),
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (context) => CalendarPage()),
-                    );
-                  },
-                ),
-                IconButton(
-                  icon: Icon(Icons.settings),
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (context) => SettingsScreen()),
-                    );
-                  },
-                ),
-              ]
-            : [],
       ),
-      body: _tab == 0 ? _buildPrayerTab() : const SurahListScreen(),
+      floatingActionButton: _tab == 0
+          ? FloatingActionButton.small(
+              heroTag: 'permissions',
+              tooltip: 'Prayer options',
+              onPressed: () => _showPrayerMenu(context),
+              child: const Icon(Icons.more_horiz),
+            )
+          : null,
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _tab,
-        onTap: (i) => setState(() => _tab = i),
+        onTap: _onNavTap,
+        type: BottomNavigationBarType.fixed,
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.access_time), label: 'Prayer'),
           BottomNavigationBarItem(icon: Icon(Icons.menu_book), label: 'Quran'),
+          BottomNavigationBarItem(icon: Icon(Icons.calendar_today), label: 'Calendar'),
+          BottomNavigationBarItem(icon: Icon(Icons.bookmark), label: 'Saved'),
+          BottomNavigationBarItem(icon: Icon(Icons.settings), label: 'Settings'),
         ],
+      ),
+    );
+  }
+
+  void _showPrayerMenu(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.verified_user_outlined),
+              title: const Text('Check Permissions'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _checkPermissions();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.notifications_active_outlined),
+              title: const Text('Test Adhan (1 min)'),
+              onTap: () async {
+                Navigator.pop(sheetContext);
+                final ok = await PermissionService().requestAllPermissions(context);
+                if (!ok) return;
+                if (!context.mounted) return;
+                final provider = Provider.of<PrayerTimesProvider>(context, listen: false);
+                final next = provider.nextPrayerName ?? 'Asr';
+                await PrayerTimeScheduler.scheduleTestAlarm(delay: const Duration(minutes: 1), prayerName: next);
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Scheduled test Adhan for $next in 1 minute')),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.widgets_outlined),
+              title: const Text('Update Home Widget'),
+              onTap: () async {
+                Navigator.pop(sheetContext);
+                final provider = Provider.of<PrayerTimesProvider>(context, listen: false);
+                try {
+                  await WidgetDataService.updateNextPrayerData(provider);
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Widget updated successfully')),
+                  );
+                } catch (_) {
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Failed to update widget')),
+                  );
+                }
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -184,33 +240,33 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildDateHeader() {
     final now = _selectedDate;
-    return Container(
-      padding: EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 4,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Text(
-            DateFormat('EEEE, d MMMM yyyy').format(now),
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w500,
-            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                DateFormat('MMM d, yyyy').format(now),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                ),
+              ),
+              Text(
+                'Today',
+                style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ],
           ),
-          SizedBox(height: 4),
           Text(
             '${_hijriDate.toFormat("dd MMMM yyyy")} AH',
-            style: TextStyle(
-              fontSize: 16,
-              color: Colors.grey[600],
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.secondary,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -224,12 +280,9 @@ class _HomeScreenState extends State<HomeScreen> {
         return FutureBuilder<Map<String, dynamic>?>(
           future: provider.getPrayerTimesForDate(_selectedDate),
           builder: (context, snapshot) {
+            final theme = Theme.of(context);
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return Center(
-                child: CircularProgressIndicator(
-                  valueColor: AlwaysStoppedAnimation<Color>(Colors.teal),
-                ),
-              );
+              return const Center(child: CircularProgressIndicator());
             }
 
             if (snapshot.hasError) {
@@ -237,11 +290,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.error_outline, color: Colors.red, size: 48),
-                    SizedBox(height: 16),
+                    Icon(Icons.error_outline, color: theme.colorScheme.error, size: 48),
+                    const SizedBox(height: 16),
                     Text(
                       'Failed to load prayer times',
-                      style: TextStyle(color: Colors.red),
+                      style: TextStyle(color: theme.colorScheme.error),
                     ),
                   ],
                 ),
@@ -250,7 +303,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
             final data = snapshot.data;
             if (data == null) {
-              return Center(child: Text('No prayer times available'));
+              return const Center(child: Text('No prayer times available'));
             }
 
             // Only 5 daily prayers in order
@@ -259,61 +312,90 @@ class _HomeScreenState extends State<HomeScreen> {
               for (final k in ordered)
                 if (data.containsKey(k)) k: data[k].toString(),
             };
+            final entryList = filtered.entries.toList();
 
             return ListView(
-              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              children: filtered.entries.map((entry) {
-                final isCurrentPrayer = _isCurrentPrayer(entry.key, entry.value, filtered, provider);
-                return Card(
-                  margin: EdgeInsets.symmetric(vertical: 4),
-                  elevation: isCurrentPrayer ? 4 : 1,
-                  child: ListTile(
-                    leading: Icon(
-                      _getPrayerIcon(entry.key),
-                      color: isCurrentPrayer ? Colors.teal : Colors.grey[600],
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+              children: [
+                const NextPrayerHeroCard(),
+                const SizedBox(height: 20),
+                ...List.generate(entryList.length, (index) {
+                  final entry = entryList[index];
+                  final isCurrentPrayer = _isCurrentPrayer(entry.key, entry.value, filtered, provider);
+                  final gold = theme.colorScheme.secondaryContainer;
+                  final onSurfaceMuted = theme.colorScheme.onSurface.withValues(alpha: 0.6);
+                  final adhanOn = provider.getAdhanEnabled(entry.key);
+
+                  final card = Card(
+                    elevation: isCurrentPrayer ? 3 : 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: isCurrentPrayer
+                          ? BorderSide(color: gold, width: 1.5)
+                          : BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3), width: 0.5),
                     ),
-                    title: Text(
-                      entry.key,
-                      style: TextStyle(
-                        fontWeight: isCurrentPrayer ? FontWeight.bold : FontWeight.normal,
-                        color: isCurrentPrayer ? Colors.teal[700] : Colors.black87,
+                    color: isCurrentPrayer ? theme.colorScheme.surfaceContainerLowest : null,
+                    child: ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: isCurrentPrayer ? gold.withValues(alpha: 0.35) : theme.colorScheme.surfaceContainerHigh,
+                        child: Icon(
+                          _getPrayerIcon(entry.key),
+                          color: isCurrentPrayer ? theme.colorScheme.onSecondaryContainer : onSurfaceMuted,
+                        ),
+                      ),
+                      title: Text(
+                        entry.key,
+                        style: TextStyle(
+                          fontWeight: isCurrentPrayer ? FontWeight.bold : FontWeight.normal,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                      subtitle: Text(provider.formatTime(entry.value, prayerName: entry.key)),
+                      trailing: ValueListenableBuilder<bool>(
+                        valueListenable: AudioService().isPlaying,
+                        builder: (context, playing, _) {
+                          return ValueListenableBuilder<String?>(
+                            valueListenable: AudioService().currentPrayer,
+                            builder: (context, current, __) {
+                              final isThisPlaying = playing && current == entry.key;
+                              if (isCurrentPrayer) {
+                                return CircleAvatar(
+                                  backgroundColor: gold,
+                                  child: IconButton(
+                                    tooltip: isThisPlaying ? 'Stop Adhan' : 'Play Adhan',
+                                    icon: Icon(
+                                      isThisPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded,
+                                      color: theme.colorScheme.onSecondaryContainer,
+                                    ),
+                                    onPressed: () async {
+                                      await AudioService().togglePlayFor(entry.key);
+                                    },
+                                  ),
+                                );
+                              }
+                              return IconButton(
+                                tooltip: adhanOn ? 'Adhan on' : 'Adhan muted',
+                                icon: Icon(adhanOn ? Icons.notifications_active_outlined : Icons.notifications_off_outlined),
+                                color: onSurfaceMuted,
+                                onPressed: () => provider.setAdhanEnabled(entry.key, !adhanOn),
+                              );
+                            },
+                          );
+                        },
                       ),
                     ),
-                    trailing: ValueListenableBuilder<bool>(
-                      valueListenable: AudioService().isPlaying,
-                      builder: (context, playing, _) {
-                        return ValueListenableBuilder<String?>(
-                          valueListenable: AudioService().currentPrayer,
-                          builder: (context, current, __) {
-                            final isThisPlaying = playing && current == entry.key;
-                            return Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  provider.formatTime(entry.value, prayerName: entry.key),
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: isCurrentPrayer ? FontWeight.bold : FontWeight.w500,
-                                    color: isCurrentPrayer ? Colors.teal[700] : Colors.black87,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                IconButton(
-                                  tooltip: isThisPlaying ? 'Stop Adhan' : 'Play Adhan',
-                                  icon: Icon(isThisPlaying ? Icons.stop_circle_outlined : Icons.play_arrow, color: Colors.teal),
-                                  onPressed: () async {
-                                    await AudioService().togglePlayFor(entry.key);
-                                  },
-                                ),
-                              ],
-                            );
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                );
-              }).toList(),
+                  );
+
+                  final animated = FadeSlideIn(
+                    delay: Duration(milliseconds: 60 * index),
+                    child: isCurrentPrayer ? PulsingGlow(color: theme.colorScheme.secondaryContainer, child: card) : card,
+                  );
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: animated,
+                  );
+                }),
+              ],
             );
           },
         );
