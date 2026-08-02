@@ -61,7 +61,7 @@ class _SearchScreenState extends State<SearchScreen> {
               itemBuilder: (context, i) {
                 if (i == 0) {
                   return ListTile(
-                    tileColor: Colors.teal.withOpacity(0.06),
+                    tileColor: Colors.teal.withValues(alpha: 0.06),
                     title: Text('Matches: ${results.length}'),
                     subtitle: Text(_arabic ? 'Arabic text' : 'Translation: ${provider.translationCode}'),
                   );

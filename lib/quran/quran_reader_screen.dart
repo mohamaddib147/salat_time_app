@@ -158,7 +158,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         decoration: BoxDecoration(
-                          border: Border(bottom: BorderSide(color: Colors.teal.withOpacity(0.2))),
+                          border: Border(bottom: BorderSide(color: Colors.teal.withValues(alpha: 0.2))),
                         ),
                         child: Text('Juz $juz • Page $page',
                             textAlign: TextAlign.center,
@@ -225,10 +225,10 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                                         text: TextSpan(
                                           style: baseTextStyle.copyWith(
                                             color: isCurrentFromAudio ? Colors.teal : fg,
-                                            backgroundColor: isCurrentFromAudio ? Colors.teal.withOpacity(0.08) : null,
+                                            backgroundColor: isCurrentFromAudio ? Colors.teal.withValues(alpha: 0.08) : null,
                                           ),
                                           children: [
-                                            TextSpan(text: text.trim() + ' '),
+                                            TextSpan(text: '${text.trim()} '),
                                             if (!provider.useVerseEndSymbols)
                                               WidgetSpan(
                                                 alignment: PlaceholderAlignment.middle,
@@ -250,9 +250,9 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                                                   child: Container(
                                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                                     decoration: BoxDecoration(
-                                                      color: Colors.orange.withOpacity(0.15),
+                                                      color: Colors.orange.withValues(alpha: 0.15),
                                                       borderRadius: BorderRadius.circular(8),
-                                                      border: Border.all(color: Colors.orange.withOpacity(0.5)),
+                                                      border: Border.all(color: Colors.orange.withValues(alpha: 0.5)),
                                                     ),
                                                     child: Text(quran.sajdah, style: TextStyle(color: Colors.orange[800], fontSize: 12)),
                                                   ),
@@ -284,7 +284,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                         }
 
                         return widgets;
-                      }).toList(),
+                      }),
                     ],
                   ),
                 ),
@@ -403,7 +403,7 @@ class _AudioControlBar extends StatelessWidget {
         final v = audio.currentAyah;
         final label = s == null
             ? 'No verse selected'
-            : 'Surah $s' + (v != null ? ' • Ayah $v' : '');
+            : 'Surah $s${v != null ? ' • Ayah $v' : ''}';
         final pos = audio.position;
         final dur = audio.duration.inMilliseconds == 0 ? const Duration(milliseconds: 1) : audio.duration;
         final progress = (pos.inMilliseconds / dur.inMilliseconds).clamp(0.0, 1.0);

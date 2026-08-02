@@ -172,7 +172,7 @@ class SurahListScreen extends StatelessWidget {
   Widget _lastReadTile(BuildContext context, QuranProvider provider) {
     final last = provider.currentPage; // already restored on provider init
     return ListTile(
-      tileColor: Colors.teal.withOpacity(0.06),
+      tileColor: Colors.teal.withValues(alpha: 0.06),
       leading: const Icon(Icons.play_arrow, color: Colors.teal),
       title: Text('Last read: Page $last', style: const TextStyle(fontWeight: FontWeight.w600)),
       trailing: const Icon(Icons.chevron_right),

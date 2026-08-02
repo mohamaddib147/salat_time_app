@@ -17,8 +17,10 @@ class DayPrayerTimes {
 }
 
 class CalendarPage extends StatefulWidget {
+  const CalendarPage({super.key});
+
   @override
-  _CalendarPageState createState() => _CalendarPageState();
+  State<CalendarPage> createState() => _CalendarPageState();
 }
 
 class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderStateMixin {
@@ -222,7 +224,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
 
         return AlertDialog(
           title: Text('Select Month & Year', style: TextStyle(color: Colors.teal[700])),
-          content: Container(
+          content: SizedBox(
             width: double.maxFinite,
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -264,7 +266,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
                       child: Container(
                         margin: EdgeInsets.all(4),
                         decoration: BoxDecoration(
-                          color: isSelected ? Colors.teal.withOpacity(0.2) : null,
+                          color: isSelected ? Colors.teal.withValues(alpha: 0.2) : null,
                           border: Border.all(
                             color: isSelected ? Colors.teal : Colors.transparent,
                           ),
@@ -417,14 +419,14 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
             final rows = snapshot.data ?? [];
 
             final headerStyle = const TextStyle(fontWeight: FontWeight.bold);
-            Text _cell(String text, {TextStyle? style}) => Text(text, overflow: TextOverflow.ellipsis, maxLines: 1, style: style);
+            Text cell(String text, {TextStyle? style}) => Text(text, overflow: TextOverflow.ellipsis, maxLines: 1, style: style);
 
             final tableRows = <TableRow>[
               TableRow(
-                decoration: BoxDecoration(color: Colors.teal.withOpacity(0.06)),
+                decoration: BoxDecoration(color: Colors.teal.withValues(alpha: 0.06)),
                 children: [
                   for (final h in ['Date','Day','Hijri','Fajr','Shurouq','Dhuhr','Asr','Maghrib','Isha'])
-                    Padding(padding: const EdgeInsets.all(8.0), child: _cell(h, style: headerStyle)),
+                    Padding(padding: const EdgeInsets.all(8.0), child: cell(h, style: headerStyle)),
                 ],
               ),
               ...rows.map((e) {
@@ -438,15 +440,15 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
                 }
                 return TableRow(
                   children: [
-                    Padding(padding: const EdgeInsets.all(8.0), child: _cell(DateFormat('d').format(d))),
-                    Padding(padding: const EdgeInsets.all(8.0), child: _cell(DateFormat('EEE').format(d))),
-                    Padding(padding: const EdgeInsets.all(8.0), child: _cell('${h.hDay} ${h.getLongMonthName()}')),
-                    Padding(padding: const EdgeInsets.all(8.0), child: _cell(fmt(t?['Fajr'], 'Fajr'))),
-                    Padding(padding: const EdgeInsets.all(8.0), child: _cell(fmt(t?['Sunrise'], 'Sunrise'))),
-                    Padding(padding: const EdgeInsets.all(8.0), child: _cell(fmt(t?['Dhuhr'], 'Dhuhr'))),
-                    Padding(padding: const EdgeInsets.all(8.0), child: _cell(fmt(t?['Asr'], 'Asr'))),
-                    Padding(padding: const EdgeInsets.all(8.0), child: _cell(fmt(t?['Maghrib'], 'Maghrib'))),
-                    Padding(padding: const EdgeInsets.all(8.0), child: _cell(fmt(t?['Isha'], 'Isha'))),
+                    Padding(padding: const EdgeInsets.all(8.0), child: cell(DateFormat('d').format(d))),
+                    Padding(padding: const EdgeInsets.all(8.0), child: cell(DateFormat('EEE').format(d))),
+                    Padding(padding: const EdgeInsets.all(8.0), child: cell('${h.hDay} ${h.getLongMonthName()}')),
+                    Padding(padding: const EdgeInsets.all(8.0), child: cell(fmt(t?['Fajr'], 'Fajr'))),
+                    Padding(padding: const EdgeInsets.all(8.0), child: cell(fmt(t?['Sunrise'], 'Sunrise'))),
+                    Padding(padding: const EdgeInsets.all(8.0), child: cell(fmt(t?['Dhuhr'], 'Dhuhr'))),
+                    Padding(padding: const EdgeInsets.all(8.0), child: cell(fmt(t?['Asr'], 'Asr'))),
+                    Padding(padding: const EdgeInsets.all(8.0), child: cell(fmt(t?['Maghrib'], 'Maghrib'))),
+                    Padding(padding: const EdgeInsets.all(8.0), child: cell(fmt(t?['Isha'], 'Isha'))),
                   ],
                 );
               }),
@@ -458,7 +460,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
                 constraints: BoxConstraints(minWidth: MediaQuery.of(context).size.width),
                 child: SingleChildScrollView(
                   child: Table(
-                    border: TableBorder.all(color: Colors.grey.withOpacity(0.25), width: 1),
+                    border: TableBorder.all(color: Colors.grey.withValues(alpha: 0.25), width: 1),
                     defaultVerticalAlignment: TableCellVerticalAlignment.middle,
                     columnWidths: const {
                       0: FixedColumnWidth(56), // Date

@@ -49,7 +49,7 @@ class _SplashScreenState extends State<SplashScreen> {
                 shadows: [
                   Shadow(
                     blurRadius: 10.0, // How much the shadow spreads
-                    color: Colors.black.withOpacity(0.5), // Shadow color
+                    color: Colors.black.withValues(alpha: 0.5), // Shadow color
                     offset: const Offset(4.0, 4.0), // Shadow position (horizontal, vertical)
                   ),
                 ],
@@ -59,7 +59,7 @@ class _SplashScreenState extends State<SplashScreen> {
             const SizedBox(height: 30), // Increased spacing
             // Optional: Loading Indicator
             CircularProgressIndicator(
-              valueColor: AlwaysStoppedAnimation<Color>(Colors.white.withOpacity(0.8)),
+              valueColor: AlwaysStoppedAnimation<Color>(Colors.white.withValues(alpha: 0.8)),
               strokeWidth: 3.0,
             ),
           ],

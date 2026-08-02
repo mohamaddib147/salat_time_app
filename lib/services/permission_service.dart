@@ -16,6 +16,7 @@ class PermissionService {
       final notificationStatus = await Permission.notification.request();
       if (notificationStatus != PermissionStatus.granted) {
         allGranted = false;
+        if (!context.mounted) return allGranted;
         _showPermissionDialog(
           context,
           'Notification Permission Required',

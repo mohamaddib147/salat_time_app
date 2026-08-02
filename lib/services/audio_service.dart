@@ -56,7 +56,7 @@ class AudioService {
     final file = await _getSelectedAdhanFile();
     // Load from assets
     await _player.stop();
-    await _player.setAsset('assets/audio/adhan/' + file);
+    await _player.setAsset('assets/audio/adhan/$file');
     currentPrayer.value = null;
     await _player.play();
   }
@@ -68,7 +68,7 @@ class AudioService {
     if (!enabled) return;
     final file = await _getSelectedAdhanFileFor(prayerName);
     await _player.stop();
-    await _player.setAsset('assets/audio/adhan/' + file);
+    await _player.setAsset('assets/audio/adhan/$file');
     currentPrayer.value = prayerName;
     await _player.play();
   }
@@ -77,7 +77,7 @@ class AudioService {
   Future<void> playAdhanPreviewFor(String prayerName) async {
     final file = await _getSelectedAdhanFileFor(prayerName);
     await _player.stop();
-    await _player.setAsset('assets/audio/adhan/' + file);
+    await _player.setAsset('assets/audio/adhan/$file');
     currentPrayer.value = prayerName;
     await _player.play();
   }

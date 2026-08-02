@@ -46,7 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
     String status = hasNotification ? 'All permissions granted ✓' : 'Missing permissions ❌';
     String details = 'Notifications: ${hasNotification ? 'Granted' : 'Denied'}';
 
-    // ignore: use_build_context_synchronously
+    if (!mounted) return;
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -92,10 +92,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       final provider = Provider.of<PrayerTimesProvider>(context, listen: false);
                       try {
                         await WidgetDataService.updateNextPrayerData(provider);
+                        if (!context.mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(content: Text('Widget updated successfully')),
                         );
                       } catch (_) {
+                        if (!context.mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(content: Text('Failed to update widget')),
                         );
@@ -106,11 +108,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       // Ensure permissions
                       final ok = await PermissionService().requestAllPermissions(context);
                       if (!ok) return;
+                      if (!context.mounted) return;
                       // Schedule a background test alarm in 1 minute for current/next prayer
                       final provider = Provider.of<PrayerTimesProvider>(context, listen: false);
                       final next = provider.nextPrayerName ?? 'Asr';
                       await PrayerTimeScheduler.scheduleTestAlarm(delay: const Duration(minutes: 1), prayerName: next);
-                      // ignore: use_build_context_synchronously
+                      if (!context.mounted) return;
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(content: Text('Scheduled test Adhan for $next in 1 minute')),
                       );
@@ -187,7 +190,7 @@ class _HomeScreenState extends State<HomeScreen> {
         color: Colors.white,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 4,
             offset: Offset(0, 2),
           ),

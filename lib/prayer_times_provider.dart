@@ -63,7 +63,7 @@ class PrayerTimesProvider extends ChangeNotifier {
   // Deprecated single offset (kept for migration only)
   int _timeOffsetMinutes = 0;
   // New: per-prayer offsets map
-  Map<String, int> _prayerOffsets = {
+  final Map<String, int> _prayerOffsets = {
     'Imsak': 0,
     'Fajr': 0,
     'Sunrise': 0,

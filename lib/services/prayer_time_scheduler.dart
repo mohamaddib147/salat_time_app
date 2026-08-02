@@ -38,7 +38,11 @@ Future<void> adhanCallback(int id) async {
           if (decoded is Map) {
             for (final p in ['Fajr','Dhuhr','Asr','Maghrib','Isha']) {
               final v = decoded[p];
-              if (v is int) offsets[p] = v; else if (v is String) offsets[p] = int.tryParse(v) ?? 0;
+              if (v is int) {
+                offsets[p] = v;
+              } else if (v is String) {
+                offsets[p] = int.tryParse(v) ?? 0;
+              }
             }
           }
         } catch (_) {}
@@ -237,7 +241,11 @@ Future<void> _dailyRescheduleCallback() async {
         if (decoded is Map) {
           for (final p in ['Fajr','Dhuhr','Asr','Maghrib','Isha']) {
             final v = decoded[p];
-            if (v is int) offsets[p] = v; else if (v is String) offsets[p] = int.tryParse(v) ?? 0;
+            if (v is int) {
+              offsets[p] = v;
+            } else if (v is String) {
+              offsets[p] = int.tryParse(v) ?? 0;
+            }
           }
         }
       } catch (_) {}
