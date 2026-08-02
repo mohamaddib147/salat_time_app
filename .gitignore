@@ -45,7 +45,7 @@ ios/Runner/GeneratedPluginRegistrant.*
 # Secrets (add your own secret files here if any)
 # secrets.json
 # google-services.json # Usually sensitive, consider gitignoring if public repo
-# local.properties # Contains SDK path, should be ignored
+local.properties # Contains machine-specific SDK paths
 
 # Windows specific
 Thumbs.db
