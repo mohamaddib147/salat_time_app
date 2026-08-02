@@ -92,27 +92,29 @@ class _MosquePainter extends CustomPainter {
 }
 
 /// Small rounded-square app icon / wordmark badge used in the shared header
-/// and splash screen, built from [MosqueSilhouette] rather than the broken
-/// Stitch logo export.
+/// and splash screen. Uses the real logo artwork (assets/images/logo.png).
+///
+/// The logo's green+gold strokes are fixed colors baked into the image (not
+/// theme-tintable), so it's always placed on a stable light backing chip -
+/// in both light AND dark mode - rather than a theme-colored one. Without
+/// this, the logo's green linework would nearly disappear against the dark
+/// theme's near-black-green backgrounds.
 class AppLogoMark extends StatelessWidget {
   final double size;
-  final Color? background;
-  final Color? iconColor;
 
-  const AppLogoMark({super.key, this.size = 32, this.background, this.iconColor});
+  const AppLogoMark({super.key, this.size = 32});
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return Container(
       width: size,
       height: size,
-      padding: EdgeInsets.all(size * 0.18),
+      padding: EdgeInsets.all(size * 0.14),
       decoration: BoxDecoration(
-        color: background ?? colorScheme.primaryContainer.withValues(alpha: 0.14),
+        color: const Color(0xFFF9F9F8),
         borderRadius: BorderRadius.circular(size * 0.28),
       ),
-      child: MosqueSilhouette(color: iconColor ?? colorScheme.primaryContainer),
+      child: Image.asset('assets/images/logo.png', fit: BoxFit.contain),
     );
   }
 }

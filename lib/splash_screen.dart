@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'home_screen_new.dart';
-import 'widgets/brand_marks.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -63,14 +62,17 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                     Container(
                       width: 92,
                       height: 92,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.14),
+                      decoration: const BoxDecoration(
+                        // Solid light backing: the logo's green/gold strokes
+                        // are fixed colors, not theme-tintable, so they need
+                        // a stable light surface to stay visible against the
+                        // dark end of the splash gradient.
+                        color: Color(0xFFF9F9F8),
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.3), width: 1.5),
                       ),
-                      child: const Padding(
-                        padding: EdgeInsets.all(20),
-                        child: MosqueSilhouette(color: Colors.white),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Image.asset('assets/images/logo.png', fit: BoxFit.contain),
                       ),
                     ),
                     const SizedBox(height: 28),
