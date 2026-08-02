@@ -39,12 +39,17 @@ dependencies:
   #   flutter_local_notifications: ^17.1.2 -> latest 22.2.0 (large jump; init/permission API has changed repeatedly)
   #   permission_handler: ^11.3.1 -> latest 12.0.3
   #   home_widget: ^0.8.0 -> latest 0.9.3 (touches the widget code just fixed for the next-prayer bug - bump and re-test last)
+  # Note: shared_preferences, intl, quran, and flutter_lints also have newer versions
+  # (2.5.5 / 0.20.3 / 1.4.1 / 6.0.0) but those require Dart SDK >=3.8.0-3.9.0; this
+  # project is tested against Flutter 3.29 stable (Dart 3.7.0), so they're pinned to
+  # the highest version still compatible with that SDK. Bump these once the Flutter
+  # SDK used for development is upgraded past the version shipping Dart 3.8+.
   geolocator: ^11.0.0
-  shared_preferences: ^2.5.5
-  intl: ^0.20.3
+  shared_preferences: ^2.3.4
+  intl: ^0.19.0
   hijri: ^3.0.1 # For Hijri calendar support
   easy_date_timeline: ^1.0.0
-  quran: ^1.4.1
+  quran: ^1.3.3
   google_fonts: ^6.2.1
   url_launcher: ^6.3.2
   audioplayers: ^5.2.1
@@ -64,7 +69,7 @@ dev_dependencies:
   # activated in the `analysis_options.yaml` file located at the root of your
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
-  flutter_lints: ^6.0.0
+  flutter_lints: ^5.0.0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
