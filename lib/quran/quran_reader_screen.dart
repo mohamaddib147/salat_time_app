@@ -30,9 +30,13 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
 
   @override
   void dispose() {
-    // Persist last-read page explicitly on close
-    final p = context.read<QuranProvider>();
-    p.setPage(p.currentPage);
+    // No explicit "persist last page" call needed here: PageView's
+    // onPageChanged already calls provider.setPage() on every page turn,
+    // so the last page is saved continuously during reading. (The previous
+    // version of this method called context.read<QuranProvider>() here,
+    // which is unsafe once the widget is deactivating - it hit "Looking up
+    // a deactivated widget's ancestor is unsafe" - and was a no-op anyway
+    // since it just set currentPage to itself.)
     _controller.dispose();
     super.dispose();
   }
