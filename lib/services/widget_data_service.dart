@@ -5,15 +5,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import '../prayer_times_provider.dart';
 
-// TODO: FIX WIDGET DATA SERVICE - Next prayer logic not working correctly
-// Issues identified:
-// 1. Widget consistently shows Fajr instead of actual next prayer (e.g., Asr)
-// 2. DateTime comparison logic may have edge cases or timezone issues
-// 3. API response parsing might be inconsistent with time formats
-// 4. Need to verify prayer time offsets are being applied correctly
-// 5. Background refresh may not be updating stored epoch properly
-// 6. Consider adding debug logging to trace computation steps
-// 7. Verify HomeWidget.saveWidgetData is actually persisting to native side
+// Single source of truth for the home-screen widget's "next prayer" data.
+// The native widget provider (NextPrayerWidgetProvider.java) only displays
+// whatever is written here - it does not recompute or fetch independently.
 class WidgetDataService {
   static const String appGroupId = 'group.com.example.salat_time'; // iOS App Group (update in iOS setup)
   static const String androidWidgetProvider = 'com.example.salat_time.NextPrayerWidgetProvider';
@@ -21,7 +15,6 @@ class WidgetDataService {
   static const String keyNextPrayerName = 'widget_next_prayer_name';
   static const String keyNextPrayerCountdown = 'widget_next_prayer_countdown';
   static const String keyNextPrayerEpoch = 'widget_next_prayer_epoch'; // milliseconds since epoch as String
-  static const String keyTimesJson = 'widget_times_json'; // JSON map of adjusted five prayer times HH:mm
 
   // Compute next prayer using PrayerTimesProvider logic and persist for widgets
   static Future<void> updateNextPrayerData([PrayerTimesProvider? provider]) async {
@@ -96,53 +89,15 @@ class WidgetDataService {
       if (diff.isNegative) diff = Duration.zero;
       final countdown = _formatDuration(diff);
 
-      // Debug logging
-      // ignore: avoid_print
-      print('[WidgetDataService] next=$nextName at UTC ${nextUtc.toIso8601String()} epoch=${nextUtc.millisecondsSinceEpoch} countdown=$countdown');
-
       await prefs.setString(keyNextPrayerName, nextName);
       await prefs.setString(keyNextPrayerCountdown, countdown);
       // Store epoch as string to avoid platform int size limits; use UTC epoch
       await prefs.setString(keyNextPrayerEpoch, nextUtc.millisecondsSinceEpoch.toString());
 
-      // Also persist today's adjusted five prayer times (HH:mm, 24h) so the native widget
-      // can compute the next prayer locally each minute without extra network calls.
-      final Map<String, String> adjustedTimes = {};
-      final Map<String, dynamic>? rawTimes = provider?.prayerTimes;
-      final Map<String, int> offs = provider?.prayerOffsets ?? const {
-        'Fajr': 0, 'Dhuhr': 0, 'Asr': 0, 'Maghrib': 0, 'Isha': 0,
-      };
-      if (rawTimes != null) {
-        final nowLocal = DateTime.now();
-        final todayLocal = DateTime(nowLocal.year, nowLocal.month, nowLocal.day);
-        for (final p in const ['Fajr','Dhuhr','Asr','Maghrib','Isha']) {
-          final v = rawTimes[p];
-          if (v == null) continue;
-          try {
-            final parts = v.toString().split(':');
-            if (parts.length < 2) continue;
-            var h = int.parse(parts[0].replaceAll(RegExp(r'[^0-9]'), ''));
-            final m = int.parse(parts[1].replaceAll(RegExp(r'[^0-9]'), ''));
-            // Build local DateTime, apply per-prayer offset, then format back to HH:mm 24h
-            var dt = todayLocal.add(Duration(hours: h, minutes: m));
-            dt = dt.add(Duration(minutes: offs[p] ?? 0));
-            h = dt.hour; // after offset
-            final mm = dt.minute;
-            adjustedTimes[p] = '${h.toString().padLeft(2, '0')}:${mm.toString().padLeft(2, '0')}' ;
-          } catch (_) {}
-        }
-        if (adjustedTimes.isNotEmpty) {
-          await prefs.setString(keyTimesJson, jsonEncode(adjustedTimes));
-          await HomeWidget.saveWidgetData<String>(keyTimesJson, jsonEncode(adjustedTimes));
-        }
-      }
-
       await _saveForWidget(nextName, countdown,
         epochMillis: nextUtc.millisecondsSinceEpoch);
     } catch (_) {
       // Silent fail; widgets will show dashes
-      // ignore: avoid_print
-      print('[WidgetDataService] update failed; saving dashes');
       await _saveForWidget('-', '--:--:--');
     }
   }

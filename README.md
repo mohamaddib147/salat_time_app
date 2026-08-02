@@ -146,14 +146,13 @@ salat_time/
 * `lib/services/prayer_time_scheduler.dart`: Schedules exact alarms for the five daily prayers and periodic widget refresh; background callback shows a high‑importance notification (with STOP action) then plays Adhan. Includes a daily rescheduler around 00:05.
 * `lib/services/notification_service.dart`: Initializes and displays notifications; handles STOP action in foreground/background; auto‑cancels the notification when playback stops/completes.
 * `lib/services/audio_service.dart`: Plays Adhan audio (per‑prayer enable and file selection); inline preview for Test buttons.
-* `lib/services/widget_data_service.dart`: Computes next prayer, persists UTC epoch/name/countdown, and saves adjusted five prayer times for the widget; standardized on UTC.
-* `android/app/src/main/java/.../NextPrayerWidgetProvider.java`: Android widget provider rendering and minute‑tick updates; recomputes next prayer locally from saved times each minute, uses UTC epoch for countdown, and refreshes if stale.
+* `lib/services/widget_data_service.dart`: The single source of truth for the widget's next-prayer data. Computes next prayer and persists UTC epoch/name/countdown; standardized on UTC. Called on every prayer-time fetch/change, on the periodic background refresh, and right after the daily midnight reschedule.
+* `android/app/src/main/java/.../NextPrayerWidgetProvider.java`: Display-only Android widget provider. It reads the cached name/epoch written by `widget_data_service.dart`, renders them, and re-ticks the countdown every minute. It performs no independent computation and no network calls — this used to be duplicated in Java, which was the source of the widget occasionally showing the wrong prayer; that duplication has been removed.
 
 Widget storage keys (Android HomeWidgetPreferences):
 - `widget_next_prayer_name`
 - `widget_next_prayer_countdown`
 - `widget_next_prayer_epoch` (UTC epoch millis as string)
-- `widget_times_json` (JSON of today’s adjusted times {Fajr,Dhuhr,Asr,Maghrib,Isha}: "HH:mm")
 
 ---
 

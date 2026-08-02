@@ -251,6 +251,9 @@ Future<void> _dailyRescheduleCallback() async {
         notificationsEnabled: true,
       );
     }
+    // Push the new day's next-prayer data to the widget immediately rather than
+    // waiting for the next periodic widgetRefreshCallback tick (up to 5 minutes).
+    await WidgetDataService.updateNextPrayerData();
     // Reschedule again for the next day
     await PrayerTimeScheduler.scheduleDailyReschedule();
   } catch (_) {}

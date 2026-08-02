@@ -19,21 +19,34 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.7.0-323.0.dev <4.0.0'
+  sdk: '>=3.7.0 <4.0.0'
 
 dependencies:
   flutter:
     sdk: flutter
-  provider: ^6.1.2 # Or latest
-  http: ^1.2.0    # Or latest
-  geolocator: ^11.0.0 # Or latest
-  shared_preferences: ^2.2.2 # Or latest
-  intl: ^0.19.0 # Or latest
-  hijri: ^3.0.0 # For Hijri calendar support
+  provider: ^6.1.5
+  http: ^1.6.0
+  # geolocator, google_fonts, easy_date_timeline, audioplayers, android_alarm_manager_plus,
+  # flutter_local_notifications, permission_handler, and home_widget all have newer MAJOR
+  # versions available (checked 2026-07-31) with breaking API changes across majors. Bumping
+  # them requires a real Flutter toolchain to run `flutter pub get`/`analyze`/`test` and a
+  # manual pass over each changelog, so they're left pinned here rather than bumped blind:
+  #   geolocator: ^11.0.0 -> latest 14.0.3 (permission-flow changes across majors)
+  #   google_fonts: ^6.2.1 -> latest 8.2.0
+  #   easy_date_timeline: ^1.0.0 -> latest 2.0.9
+  #   audioplayers: ^5.2.1 -> latest 6.8.1 (used by lib/quran/quran_audio_provider.dart)
+  #   android_alarm_manager_plus: ^4.0.3 -> latest 5.1.1 (touches services/prayer_time_scheduler.dart)
+  #   flutter_local_notifications: ^17.1.2 -> latest 22.2.0 (large jump; init/permission API has changed repeatedly)
+  #   permission_handler: ^11.3.1 -> latest 12.0.3
+  #   home_widget: ^0.8.0 -> latest 0.9.3 (touches the widget code just fixed for the next-prayer bug - bump and re-test last)
+  geolocator: ^11.0.0
+  shared_preferences: ^2.5.5
+  intl: ^0.20.3
+  hijri: ^3.0.1 # For Hijri calendar support
   easy_date_timeline: ^1.0.0
-  quran: ^1.3.3
+  quran: ^1.4.1
   google_fonts: ^6.2.1
-  url_launcher: ^6.3.0
+  url_launcher: ^6.3.2
   audioplayers: ^5.2.1
   android_alarm_manager_plus: ^4.0.3
   flutter_local_notifications: ^17.1.2
@@ -51,7 +64,7 @@ dev_dependencies:
   # activated in the `analysis_options.yaml` file located at the root of your
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
-  flutter_lints: ^5.0.0
+  flutter_lints: ^6.0.0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

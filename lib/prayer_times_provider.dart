@@ -5,7 +5,6 @@ import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
-import 'package:audioplayers/audioplayers.dart';
 import 'services/prayer_time_scheduler.dart';
 import 'services/audio_service.dart';
 import 'services/notification_service.dart';
@@ -59,7 +58,6 @@ class PrayerTimesProvider extends ChangeNotifier {
   String? _lastUsedCity;
   bool _showImsak = false;
   Timer? _nextPrayerTimer;
-  final AudioPlayer _adhanPlayer = AudioPlayer();
   String? _nextPrayerName;
   DateTime? _nextPrayerDateTime;
   // Deprecated single offset (kept for migration only)
@@ -136,7 +134,6 @@ class PrayerTimesProvider extends ChangeNotifier {
   @override
   void dispose() {
     _nextPrayerTimer?.cancel();
-  _adhanPlayer.dispose();
     super.dispose();
   }
 
@@ -461,14 +458,6 @@ class PrayerTimesProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // TODO: FIX NEXT PRAYER CALCULATION - Widget showing wrong prayer times
-  // Current issues:
-  // 1. Widget displays Fajr when it should show Asr or other upcoming prayers
-  // 2. DateTime.isAfter() comparison may have timing edge cases
-  // 3. Prayer time parsing and offset application needs verification
-  // 4. Late-night fallback to tomorrow's Fajr logic may be problematic
-  // 5. Need consistent timezone handling between this and widget provider
-  // 6. Consider adding debug prints to trace exact computation flow
   void _calculateAndSetNextPrayer() {
     _nextPrayerTimer?.cancel();
     if (_prayerTimes == null) {
@@ -540,11 +529,6 @@ class PrayerTimesProvider extends ChangeNotifier {
 
     if (hasChanged) {
       notifyListeners();
-      // Debug log
-      // ignore: avoid_print
-      if (_nextPrayerName != null && _nextPrayerDateTime != null) {
-        print('[Provider] Next prayer: $_nextPrayerName at UTC ${_nextPrayerDateTime!.toUtc().toIso8601String()}');
-      }
       // Update home widget data when next prayer changes (UTC epoch persisted inside)
       // ignore: unawaited_futures
       WidgetDataService.updateNextPrayerData(this);

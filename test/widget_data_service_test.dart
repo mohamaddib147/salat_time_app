@@ -72,5 +72,34 @@ void main() {
 
       expect(name, 'Asr');
     });
+
+    test('midnight rollover: fallback Fajr is dated the next calendar day', () {
+      // Just before midnight, all of today's prayers have passed.
+      final nowLocal = DateTime(2025, 8, 21, 23, 59, 50);
+      final nowUtc = DateTime.utc(2025, 8, 21, 23, 59, 50);
+
+      final (name, timeUtc) = WidgetDataService.computeNextFromTimingsForTest(
+        baseTimings, zeroOffsets, nowUtc: nowUtc, nowLocal: nowLocal,
+      );
+
+      expect(name, 'Fajr');
+      expect(timeUtc, isNotNull);
+      // The fallback Fajr must be on the next calendar day, not today's date.
+      expect(timeUtc!.day, 22);
+      expect(timeUtc.isAfter(nowUtc), isTrue);
+    });
+
+    test('exact 30s buffer boundary: a prayer exactly at now+30s is skipped', () {
+      // Dhuhr at 12:30:00, now is exactly 12:29:30 -> dtUtc == nowUtc + 30s exactly,
+      // which is NOT strictly after, so Dhuhr should be skipped in favor of Asr.
+      final nowLocal = DateTime(2025, 8, 21, 12, 29, 30);
+      final nowUtc = DateTime.utc(2025, 8, 21, 12, 29, 30);
+
+      final (name, _) = WidgetDataService.computeNextFromTimingsForTest(
+        baseTimings, zeroOffsets, nowUtc: nowUtc, nowLocal: nowLocal,
+      );
+
+      expect(name, 'Asr');
+    });
   });
 }
