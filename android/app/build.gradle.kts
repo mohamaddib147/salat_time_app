@@ -8,11 +8,18 @@ plugins {
 android {
     namespace = "com.example.salat_time"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    // Pinned above flutter.ndkVersion: several plugins (android_alarm_manager_plus,
+    // audio_session, audioplayers_android, flutter_local_notifications, geolocator_android,
+    // home_widget, just_audio, path_provider_android, permission_handler_android,
+    // shared_preferences_android, url_launcher_android) require NDK 27.0.12077973,
+    // newer than what this Flutter version defaults to. NDKs are backward compatible.
+    ndkVersion = "27.0.12077973"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+        // Required by flutter_local_notifications.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     kotlinOptions {
@@ -41,4 +48,8 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

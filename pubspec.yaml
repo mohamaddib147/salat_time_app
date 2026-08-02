@@ -56,7 +56,12 @@ dependencies:
   android_alarm_manager_plus: ^4.0.3
   flutter_local_notifications: ^17.1.2
   just_audio: ^0.9.36
-  home_widget: ^0.8.0
+  # Pinned below 0.7.0 deliberately: 0.8.x's bundled Android library pulls in an
+  # alpha androidx.glance:glance-appwidget dependency that requires AGP 9.1.0 /
+  # compileSdk 37, far newer than this project's toolchain, even though the app
+  # doesn't use home_widget's Glance API at all (NextPrayerWidgetProvider.java is
+  # a plain hand-written AppWidgetProvider). See TODO above for the full bump list.
+  home_widget: 0.6.0
   permission_handler: ^11.3.1
   # Removed workmanager due to SDK constraints; using android_alarm_manager_plus for periodic updates
 

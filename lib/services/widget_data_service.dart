@@ -219,6 +219,9 @@ class WidgetDataService {
     if (epochMillis != null) {
       await HomeWidget.saveWidgetData<String>(keyNextPrayerEpoch, epochMillis.toString());
     }
-    await HomeWidget.updateWidget(name: androidWidgetProvider, iOSName: 'NextPrayerWidget');
+    // qualifiedAndroidName (not name/androidName) tells the native side to use
+    // androidWidgetProvider as-is; the other two params get prefixed with the
+    // app's package name, which would double it since it's already qualified.
+    await HomeWidget.updateWidget(qualifiedAndroidName: androidWidgetProvider, iOSName: 'NextPrayerWidget');
   }
 }
