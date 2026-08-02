@@ -28,7 +28,10 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _hijriDate = HijriCalendar.now();
-    _initPrayerTimes();
+    // Defer until after the first frame: fetchTimesByGps() calls notifyListeners()
+    // synchronously before its first await, which would otherwise fire while this
+    // widget is still being built ("setState() or markNeedsBuild() called during build").
+    WidgetsBinding.instance.addPostFrameCallback((_) => _initPrayerTimes());
   }
 
   void _initPrayerTimes() async {
