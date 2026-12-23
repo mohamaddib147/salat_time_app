@@ -20,7 +20,7 @@ const _prayers = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 
 // Kept in sync with pubspec.yaml's `version:` field (avoids adding a
 // package_info_plus dependency just to read it at runtime).
-const _appVersionLabel = 'v1.0.0 (Build 15)';
+const _appVersionLabel = 'v1.0.0 (Build 16)';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});

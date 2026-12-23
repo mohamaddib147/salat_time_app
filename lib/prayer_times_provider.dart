@@ -275,7 +275,10 @@ class PrayerTimesProvider extends ChangeNotifier {
 
   Future<void> initializeLocation() async {
     await ready;
-    if (_schedule != null || _isLoading) return;
+    // A GPS location is refreshed so travellers get the times where they are.
+    // A city the user typed stays. Saved times remain if GPS fails.
+    if (_isLoading) return;
+    if (_schedule != null && _lastUsedLocationSource != 'gps') return;
     try {
       final permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.always ||
