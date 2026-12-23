@@ -1,7 +1,8 @@
 #!/bin/sh
 # This is a generated file; do not edit or check into version control.
 export "FLUTTER_ROOT=D:\flutter_sdk\flutter\flutter_windows_3.29.0-stable\flutter"
-export "FLUTTER_APPLICATION_PATH=C:\Users\user\Desktop\Salat_Time"
+export "FLUTTER_APPLICATION_PATH=C:\Users\user\Desktop\salat_time_app_updated\salat_time_app"
+export "FLUTTER_FRAMEWORK_SWIFT_PACKAGE_PATH=C:\Users\user\Desktop\salat_time_app_updated\salat_time_app\ios\Flutter\ephemeral\Packages\.packages\FlutterFramework"
 export "COCOAPODS_PARALLEL_CODE_SIGN=true"
 export "FLUTTER_TARGET=lib\main.dart"
 export "FLUTTER_BUILD_DIR=build"

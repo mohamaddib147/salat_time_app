@@ -1,0 +1,12 @@
+<resources>
+    <color name="widget_ink">#E1E3E0</color>
+    <color name="widget_muted">#B4C4BB</color>
+    <color name="widget_accent">#B0F0D6</color>
+    <color name="widget_divider">#385449</color>
+    <color name="widget_forest">#D5F1E2</color>
+    <color name="widget_gold">#FFE088</color>
+    <color name="widget_motif">#1FE5C158</color>
+    <item type="drawable" name="widget_table">@drawable/widget_table_dark</item>
+    <item type="drawable" name="widget_pill">@drawable/widget_pill_dark</item>
+    <item type="drawable" name="widget_active">@drawable/widget_active_dark</item>
+</resources>

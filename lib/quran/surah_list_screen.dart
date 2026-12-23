@@ -7,6 +7,7 @@ import 'quran_reader_screen.dart';
 import 'juz_list_screen.dart';
 import 'search_screen.dart';
 import 'bookmarks_screen.dart';
+import '../l10n.dart';
 
 /// Embedded content for the Quran tab (Surah/Juz segmented view). No own
 /// Scaffold/AppBar - lives under the shared shell header in [HomeScreen].
@@ -35,9 +36,9 @@ class _SurahListBodyState extends State<SurahListBody> {
             children: [
               Expanded(
                 child: SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(value: false, label: Text('Surah')),
-                    ButtonSegment(value: true, label: Text('Juz')),
+                  segments: [
+                    ButtonSegment(value: false, label: Text(context.tr('Surah', 'السور'))),
+                    ButtonSegment(value: true, label: Text(context.tr('Juz', 'الأجزاء'))),
                   ],
                   selected: {_showJuz},
                   onSelectionChanged: (s) => setState(() => _showJuz = s.first),
@@ -45,17 +46,17 @@ class _SurahListBodyState extends State<SurahListBody> {
               ),
               const SizedBox(width: 8),
               IconButton(
-                tooltip: 'Search',
+                tooltip: context.tr('Search', 'بحث'),
                 icon: const Icon(Icons.search),
                 onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchScreen())),
               ),
               IconButton(
-                tooltip: 'Bookmarks',
+                tooltip: context.tr('Bookmarks', 'العلامات'),
                 icon: const Icon(Icons.bookmark_outline),
                 onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BookmarksScreen())),
               ),
               IconButton(
-                tooltip: 'Go to Page / Juz / Surah / Ayah',
+                tooltip: context.tr('Go to Page / Juz / Surah / Ayah', 'الانتقال إلى صفحة أو جزء أو سورة أو آية'),
                 icon: const Icon(Icons.map_outlined),
                 onPressed: () => _showGoToDialog(context, provider),
               ),
@@ -80,11 +81,14 @@ class _SurahListBodyState extends State<SurahListBody> {
                           backgroundColor: theme.colorScheme.surfaceContainerHigh,
                           child: Text('$idx', style: theme.textTheme.labelLarge),
                         ),
-                        title: Text('${s['index']}. ${s['englishName']}'),
-                        subtitle: Text('${s['name']} • ${s['verses']} verses • $label • p.${range.start}-${range.end}'),
+                        title: Text('${s['index']}. ${context.isArabic ? s['name'] : s['englishName']}'),
+                        subtitle: Text(context.tr(
+                          '${s['name']} • ${s['verses']} verses • $label • p.${range.start}-${range.end}',
+                          '${s['verses']} ${((s['verses'] as int) % 100) >= 3 && ((s['verses'] as int) % 100) <= 10 ? 'آيات' : 'آية'} • ${label == 'Madani' ? 'مدنية' : 'مكية'} • ص ${range.start}-${range.end}',
+                        )),
                         trailing: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                           IconButton(
-                            tooltip: 'Open on Quran.com',
+                            tooltip: context.tr('Open on Quran.com', 'فتح في Quran.com'),
                             icon: const Icon(Icons.open_in_new),
                             onPressed: () => _openSurahURL(idx),
                           ),
@@ -121,27 +125,27 @@ class _SurahListBodyState extends State<SurahListBody> {
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          title: const Text('Go To'),
+          title: Text(context.tr('Go To', 'الانتقال إلى')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: pageCtrl,
-                decoration: const InputDecoration(labelText: 'Page (1-604)'),
+                decoration: InputDecoration(labelText: context.tr('Page (1-604)', 'الصفحة (1-604)')),
               ),
               TextField(
                 controller: juzCtrl,
-                decoration: const InputDecoration(labelText: 'Juz (1-30)'),
+                decoration: InputDecoration(labelText: context.tr('Juz (1-30)', 'الجزء (1-30)')),
                 keyboardType: TextInputType.number,
               ),
               TextField(
                 controller: surahCtrl,
-                decoration: const InputDecoration(labelText: 'Surah (1-114)'),
+                decoration: InputDecoration(labelText: context.tr('Surah (1-114)', 'السورة (1-114)')),
                 keyboardType: TextInputType.number,
               ),
               TextField(
                 controller: ayahCtrl,
-                decoration: const InputDecoration(labelText: 'Ayah (optional)'),
+                decoration: InputDecoration(labelText: context.tr('Ayah (optional)', 'الآية (اختياري)')),
                 keyboardType: TextInputType.number,
               ),
             ],
@@ -149,7 +153,7 @@ class _SurahListBodyState extends State<SurahListBody> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
+              child: Text(context.tr('Cancel', 'إلغاء')),
             ),
             TextButton(
               onPressed: () {
@@ -181,7 +185,7 @@ class _SurahListBodyState extends State<SurahListBody> {
                   );
                 }
               },
-              child: const Text('Go'),
+              child: Text(context.tr('Go', 'انتقال')),
             ),
           ],
         );
@@ -233,21 +237,21 @@ class _SurahListBodyState extends State<SurahListBody> {
                         Icon(Icons.menu_book, size: 14, color: colorScheme.onPrimary.withValues(alpha: 0.7)),
                         const SizedBox(width: 6),
                         Text(
-                          'LAST READ',
+                          context.tr('LAST READ', 'آخر قراءة'),
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: colorScheme.onPrimary.withValues(alpha: 0.7),
-                            letterSpacing: 1.5,
+                            letterSpacing: context.isArabic ? 0 : 1.5,
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      provider.service.getPageSurahInfo(last)['englishName'] as String,
+                      provider.service.getPageSurahInfo(last)[context.isArabic ? 'name' : 'englishName'] as String,
                       style: theme.textTheme.titleLarge?.copyWith(color: colorScheme.onPrimary, fontWeight: FontWeight.w700),
                     ),
                     Text(
-                      'Page $last',
+                      context.tr('Page $last', 'صفحة $last'),
                       style: theme.textTheme.bodyMedium?.copyWith(color: colorScheme.onPrimary.withValues(alpha: 0.7)),
                     ),
                   ],
@@ -259,7 +263,7 @@ class _SurahListBodyState extends State<SurahListBody> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('Continue', style: theme.textTheme.labelLarge?.copyWith(color: colorScheme.primaryContainer)),
+                    Text(context.tr('Continue', 'متابعة'), style: theme.textTheme.labelLarge?.copyWith(color: colorScheme.primaryContainer)),
                     Icon(Icons.arrow_forward, size: 16, color: colorScheme.primaryContainer),
                   ],
                 ),

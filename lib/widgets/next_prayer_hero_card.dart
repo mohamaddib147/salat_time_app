@@ -2,14 +2,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../prayer_times_provider.dart';
+import '../services/ramadan_mode.dart';
+import '../l10n.dart';
 import 'brand_marks.dart';
 
-const Map<String, String> _prayerSubtitle = {
-  'Fajr': 'Dawn',
-  'Dhuhr': 'Midday',
-  'Asr': 'Afternoon',
-  'Maghrib': 'Sunset',
-  'Isha': 'Nightfall',
+const Map<String, (String, String)> _prayerSubtitle = {
+  'Fajr': ('Dawn', 'الصبح'),
+  'Dhuhr': ('Midday', 'منتصف النهار'),
+  'Asr': ('Afternoon', 'بعد الظهيرة'),
+  'Maghrib': ('Sunset', 'الغروب'),
+  'Isha': ('Nightfall', 'الليل'),
 };
 
 /// The hero "next prayer" countdown card - the app's single most useful
@@ -17,7 +19,9 @@ const Map<String, String> _prayerSubtitle = {
 /// widget. Ticks its own countdown every second independent of the
 /// provider's timer (which only fires on prayer changes).
 class NextPrayerHeroCard extends StatefulWidget {
-  const NextPrayerHeroCard({super.key});
+  const NextPrayerHeroCard({super.key, this.now = DateTime.now});
+
+  final DateTime Function() now;
 
   @override
   State<NextPrayerHeroCard> createState() => _NextPrayerHeroCardState();
@@ -25,13 +29,28 @@ class NextPrayerHeroCard extends StatefulWidget {
 
 class _NextPrayerHeroCardState extends State<NextPrayerHeroCard> {
   Timer? _ticker;
-  Duration _remaining = Duration.zero;
+  late DateTime _now;
+  int? _ramadanDay;
+  List<Map<String, DateTime>>? _ramadanTimes;
 
   @override
   void initState() {
     super.initState();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
-    WidgetsBinding.instance.addPostFrameCallback((_) => _tick());
+    _now = widget.now();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      final now = widget.now();
+      if (!DateUtils.isSameDay(now, _now)) {
+        _now = now;
+        _loadRamadanTimes(context.read<PrayerTimesProvider>());
+      }
+      setState(() => _now = now);
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _loadRamadanTimes(context.watch<PrayerTimesProvider>());
   }
 
   @override
@@ -40,12 +59,19 @@ class _NextPrayerHeroCardState extends State<NextPrayerHeroCard> {
     super.dispose();
   }
 
-  void _tick() {
-    if (!mounted) return;
-    final target = context.read<PrayerTimesProvider>().nextPrayerDateTime;
-    setState(() {
-      _remaining = target == null ? Duration.zero : target.difference(DateTime.now());
-    });
+  void _loadRamadanTimes(PrayerTimesProvider provider) {
+    _ramadanDay = ramadanDay(_now);
+    final mode = provider.ramadanMode;
+    _ramadanTimes = null;
+    if (!mode.isActive(_ramadanDay)) return;
+    final schedule = <Map<String, DateTime>>[];
+    for (final offset in [-1, 0, 1]) {
+      final date = DateTime.utc(_now.year, _now.month, _now.day + offset);
+      if (!mode.isActive(ramadanDay(date))) continue;
+      final times = provider.getPrayerTimesForDate(date);
+      if (times != null) schedule.add(times);
+    }
+    _ramadanTimes = schedule;
   }
 
   String _format(Duration d) {
@@ -60,9 +86,12 @@ class _NextPrayerHeroCardState extends State<NextPrayerHeroCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final provider = context.watch<PrayerTimesProvider>();
+    final provider = context.read<PrayerTimesProvider>();
     final name = provider.nextPrayerName;
-    final subtitle = _prayerSubtitle[name] ?? '';
+    final words = _prayerSubtitle[name];
+    final subtitle = words == null ? '' : context.tr(words.$1, words.$2);
+    final remaining = provider.nextPrayerDateTime?.difference(_now);
+    final ramadanTimes = _ramadanTimes;
 
     return Container(
       width: double.infinity,
@@ -95,47 +124,128 @@ class _NextPrayerHeroCardState extends State<NextPrayerHeroCard> {
               child: MosqueSilhouette(size: 96, color: colorScheme.onPrimary),
             ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text(
-                'NEXT PRAYER',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: colorScheme.onPrimaryContainer,
-                  letterSpacing: 2,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                name ?? '—',
-                style: theme.textTheme.headlineLarge?.copyWith(
-                  color: colorScheme.onPrimary,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              if (subtitle.isNotEmpty) ...[
-                const SizedBox(height: 2),
+          if (ramadanTimes != null)
+            _buildRamadanCountdowns(context, ramadanTimes)
+          else
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
                 Text(
-                  subtitle,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.onPrimary.withValues(alpha: 0.7),
+                  context.tr('NEXT PRAYER', 'الصلاة القادمة'),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: colorScheme.onPrimaryContainer,
+                    // Letter spacing breaks Arabic joining.
+                    letterSpacing: context.isArabic ? 0 : 2,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  name == null
+                      ? '—'
+                      : prayerLabel(name, arabic: context.isArabic),
+                  style: theme.textTheme.headlineLarge?.copyWith(
+                    color: colorScheme.onPrimary,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onPrimary.withValues(alpha: 0.7),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 18),
+                Text(
+                  _format(remaining ?? Duration.zero),
+                  style: theme.textTheme.displaySmall?.copyWith(
+                    color: colorScheme.onPrimary,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ],
-              const SizedBox(height: 18),
-              Text(
-                _format(_remaining),
-                style: theme.textTheme.displaySmall?.copyWith(
-                  color: colorScheme.onPrimary,
-                  fontWeight: FontWeight.w700,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ],
-          ),
+            ),
         ],
       ),
+    );
+  }
+
+  Widget _buildRamadanCountdowns(
+    BuildContext context,
+    List<Map<String, DateTime>> times,
+  ) {
+    final theme = Theme.of(context);
+    final ink = theme.colorScheme.onPrimaryContainer;
+    final targets = ramadanCountdownTargets(_now, times);
+    final day = _ramadanDay;
+
+    Widget countdown(String label, DateTime? target) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          target != null && !DateUtils.isSameDay(target.toLocal(), _now)
+              ? '$label · ${context.tr('Tomorrow', 'غداً')}'
+              : label,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: ink),
+        ),
+        Text(
+          target == null ? '—' : _format(target.difference(_now)),
+          textAlign: TextAlign.center,
+          style: theme.textTheme.titleLarge?.copyWith(
+            color: ink,
+            fontWeight: FontWeight.w700,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          day == null
+              ? context.tr('Ramadan mode', 'وضع رمضان')
+              : context.tr('Day $day of Ramadan', 'اليوم $day من رمضان'),
+          textAlign: TextAlign.center,
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: ink,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 16),
+        if (targets.suhoorEnds == null &&
+            targets.iftar == null &&
+            times.isNotEmpty)
+          Text(
+            context.tr('Ramadan countdowns complete', 'انتهى العد التنازلي لرمضان'),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: ink),
+          )
+        else
+          Wrap(
+            alignment: WrapAlignment.spaceEvenly,
+            spacing: 16,
+            runSpacing: 12,
+            children: [
+              if (targets.suhoorEnds != null || times.isEmpty)
+                countdown(
+                  context.tr('Suhoor ends (Fajr)', 'ينتهي السحور (الفجر)'),
+                  targets.suhoorEnds,
+                ),
+              if (targets.iftar != null || times.isEmpty)
+                countdown(
+                  context.tr('Iftar (Maghrib)', 'الإفطار (المغرب)'),
+                  targets.iftar,
+                ),
+            ],
+          ),
+      ],
     );
   }
 }

@@ -1,66 +1,91 @@
 import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
-import 'package:intl/intl.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
+import 'prayer_schedule.dart';
+import 'prayer_reminders.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'audio_service.dart';
 import 'notification_service.dart';
+import 'permission_service.dart';
+import 'dart:io';
 import 'widget_data_service.dart';
 
 // The callback MUST be a top-level or static function for background execution.
 @pragma('vm:entry-point')
 Future<void> adhanCallback(int id) async {
+  final isTest =
+      id >= _idFajr + _testAlarmBase && id <= _idIsha + _testAlarmBase;
+  final prayerName = _prayerNameFromId(isTest ? id - _testAlarmBase : id);
+  if (prayerName == null) return;
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.reload();
+  final label = isTest ? 'Test' : prayerName;
   try {
-    // Initialize services for background operation
-    await NotificationService().init();
-    
-    // Get prayer name from ID
-    final prayerName = _prayerNameFromId(id);
-    if (prayerName == null) return;
-    
-  // Show notification first (so user sees it), then play Adhan
-  await NotificationService().showAdhanNotification(prayerName);
-  await AudioService().playAdhanFor(prayerName);
-
-    // Ensure the rest of today's alarms remain scheduled and schedule next-day refresh
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final lat = prefs.getDouble('lastLatitude');
-      final lon = prefs.getDouble('lastLongitude');
-      final method = prefs.getInt('calculationMethod') ?? 2;
-      Map<String, int> offsets = {
-        'Fajr': 0, 'Dhuhr': 0, 'Asr': 0, 'Maghrib': 0, 'Isha': 0,
-      };
-      final perPrayerJson = prefs.getString('perPrayerOffsets');
-      if (perPrayerJson != null) {
-        try {
-          final decoded = json.decode(perPrayerJson);
-          if (decoded is Map) {
-            for (final p in ['Fajr','Dhuhr','Asr','Maghrib','Isha']) {
-              final v = decoded[p];
-              if (v is int) {
-                offsets[p] = v;
-              } else if (v is String) {
-                offsets[p] = int.tryParse(v) ?? 0;
-              }
-            }
-          }
-        } catch (_) {}
-      }
-      if (lat != null && lon != null) {
-        await PrayerTimeScheduler.scheduleForToday(
-          latitude: lat,
-          longitude: lon,
-          calculationMethod: method,
-          prayerOffsets: offsets,
-          notificationsEnabled: true,
-        );
-      }
-      await PrayerTimeScheduler.scheduleDailyReschedule();
-    } catch (_) {}
-  } catch (e) {
-    // Silent fail in background
+    final key = prayerName.toLowerCase();
+    if (!prayerAlertEnabled(prefs, prayerName)) {
+      await _recordAlarm('skipped', label, 'muted');
+      return;
+    }
+    if (Platform.isAndroid && !await PermissionService.notificationsAllowed()) {
+      await _recordAlarm('skipped', label, 'notifications');
+      return;
+    }
+    final notifications = NotificationService();
+    await notifications.init();
+    if (!isTest && reminderLeadMinutes(prefs) > 0) {
+      await notifications.cancelPrayerReminder(_reminderId(prayerName));
+    }
+    await notifications.showAdhanNotification(
+      prayerName,
+      recording:
+          prefs.getString('adhan_file_$key') ??
+          prefs.getString('adhan_variant_file'),
+      isTest: isTest,
+    );
+    await _recordAlarm('fired', label);
+  } catch (_) {
+    await _recordAlarm('skipped', label, 'failed');
+  } finally {
+    if (!isTest) {
+      await PrayerTimeScheduler.reschedule();
+      await WidgetDataService.updateNextPrayerData();
+    }
   }
+}
+
+bool prayerAlertEnabled(SharedPreferences prefs, String name) =>
+    (prefs.getBool('notifications_enabled') ?? true) &&
+    (prefs.getBool('adhan_enabled_${name.toLowerCase()}') ?? true);
+
+int _reminderId(String name) => 2201 + dailyPrayers.indexOf(name);
+bool _remindersEnabled(SharedPreferences prefs, String name) =>
+    (prefs.getBool('notifications_enabled') ?? true) &&
+    (prefs.getBool(reminderEnabledKey(name)) ?? true);
+
+@pragma('vm:entry-point')
+Future<void> prayerReminderCallback(int id, Map<String, dynamic> params) async {
+  final index = id - _reminderId(dailyPrayers.first);
+  if (index < 0 || index >= dailyPrayers.length) return;
+  final name = dailyPrayers[index];
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.reload();
+  final lead = reminderLeadMinutes(prefs);
+  if (lead == 0 || params['lead'] != lead || !_remindersEnabled(prefs, name)) {
+    return;
+  }
+  final now = DateTime.now();
+  final prayer =
+      Map.fromEntries(
+        PrayerSchedule.fromPreferences(prefs)?.upcoming(now) ??
+            <MapEntry<String, DateTime>>[],
+      )[name];
+  if (prayer == null || prayer.millisecondsSinceEpoch != params['prayerTime']) {
+    return;
+  }
+  if (prayer.difference(now) > Duration(minutes: lead)) return;
+  if (Platform.isAndroid && !await PermissionService.notificationsAllowed()) {
+    return;
+  }
+  final notifications = NotificationService();
+  await notifications.init();
+  await notifications.showPrayerReminder(id, name, prayer, now);
 }
 
 // A separate callback to refresh the home widget periodically
@@ -69,14 +94,15 @@ Future<void> widgetRefreshCallback() async {
   try {
     // Minimal init: compute using stored prefs if provider not available
     await WidgetDataService.updateNextPrayerData();
-  // Schedule next refresh
-  await PrayerTimeScheduler.scheduleWidgetRefresh();
-  // Also ensure daily reschedule is set
-  await PrayerTimeScheduler.scheduleDailyReschedule();
+    // Schedule next refresh
+    await PrayerTimeScheduler.scheduleWidgetRefresh();
+    // Also ensure daily reschedule is set
+    await PrayerTimeScheduler.scheduleDailyReschedule();
   } catch (_) {}
 }
 
 // Assign stable IDs per prayer so we can infer the name in the callback
+const int _testAlarmBase = 100;
 const int _idFajr = 2001;
 const int _idDhuhr = 2002;
 const int _idAsr = 2003;
@@ -100,78 +126,135 @@ String? _prayerNameFromId(int id) {
   }
 }
 
+const alarmEventsKey = 'adhanAlarmEvents';
+String scheduledPrayerKey(String name) => 'adhanScheduled$name';
+
+Future<void> _recordAlarm(
+  String event,
+  String prayer, [
+  String reason = '',
+]) async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.reload();
+  final history = prefs.getStringList(alarmEventsKey) ?? [];
+  await prefs.setStringList(alarmEventsKey, [
+    '${DateTime.now().millisecondsSinceEpoch}|$event|$prayer|$reason',
+    ...history.take(19),
+  ]);
+}
+
 class PrayerTimeScheduler {
   static Future<void> initialize() async {
     await AndroidAlarmManager.initialize();
-  // Ensure we have a daily rescheduler in place
-  await scheduleDailyReschedule();
+    // Ensure we have a daily rescheduler in place
+    await scheduleDailyReschedule();
   }
 
-  // Schedules alarms for today based on coordinates and calc method
-  static Future<void> scheduleForToday({
-    required double latitude,
-    required double longitude,
-    required int calculationMethod,
-    Map<String, int>? prayerOffsets,
-    Map<String, bool>? adhanEnabled,
-    bool notificationsEnabled = true,
-  }) async {
+  static Future<void> reschedule() async {
     try {
-      if (!notificationsEnabled) return;
-      final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
-      final url = Uri.parse('https://api.aladhan.com/v1/timings/$today?latitude=$latitude&longitude=$longitude&method=$calculationMethod');
-      final res = await http.get(url);
-      if (res.statusCode != 200) return;
-      final data = json.decode(res.body);
-      if (data['code'] != 200) return;
-      final timings = Map<String, dynamic>.from(data['data']['timings']);
-
-      final now = DateTime.now();
-      final base = DateTime(now.year, now.month, now.day);
-      const prayers = ['Fajr','Dhuhr','Asr','Maghrib','Isha'];
-      for (final name in prayers) {
-        if (adhanEnabled != null && adhanEnabled[name] == false) continue;
-        final t = timings[name];
-        if (t == null) continue;
-        final parts = t.split(':');
-        if (parts.length != 2) continue;
-        var dt = base.add(Duration(hours: int.parse(parts[0]), minutes: int.parse(parts[1])));
-        final offset = prayerOffsets != null ? (prayerOffsets[name] ?? 0) : 0;
-        dt = dt.add(Duration(minutes: offset));
-        if (dt.isBefore(now)) continue; // don't schedule past times
-
-        final alarmId = {
-          'Fajr': _idFajr,
-          'Dhuhr': _idDhuhr,
-          'Asr': _idAsr,
-          'Maghrib': _idMaghrib,
-          'Isha': _idIsha,
-        }[name]!;
-
-        await AndroidAlarmManager.oneShotAt(
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      final schedule = PrayerSchedule.fromPreferences(prefs);
+      final upcoming = Map<String, DateTime>.fromEntries(
+        schedule?.upcoming(DateTime.now()) ?? [],
+      );
+      final exact = await PermissionService.exactAlarmsAllowed();
+      for (final name in dailyPrayers) {
+        final alarmId = _idFajr + dailyPrayers.indexOf(name);
+        final dt = upcoming[name];
+        final key = scheduledPrayerKey(name);
+        final previous = prefs.getInt(key);
+        if (dt == null || !prayerAlertEnabled(prefs, name)) {
+          await AndroidAlarmManager.cancel(alarmId);
+          if (previous != null) {
+            await prefs.remove(key);
+            await _recordAlarm(
+              'skipped',
+              name,
+              dt == null ? 'location' : 'muted',
+            );
+          }
+          continue;
+        }
+        final registered = await AndroidAlarmManager.oneShotAt(
           dt,
           alarmId,
           adhanCallback,
-          exact: true,
+          exact: exact,
           wakeup: true,
-          alarmClock: true,
+          alarmClock: exact,
           rescheduleOnReboot: true,
           allowWhileIdle: true,
         );
+        if (registered) {
+          final timestamp = dt.millisecondsSinceEpoch;
+          await prefs.setInt(key, timestamp);
+          if (previous != timestamp) await _recordAlarm('scheduled', name);
+        } else {
+          await prefs.remove(key);
+          await _recordAlarm('skipped', name, 'failed');
+        }
+      }
+      if (prefs.containsKey(reminderLeadKey)) {
+        await _rescheduleReminders(prefs, schedule, exact);
       }
     } catch (_) {}
   }
 
+  static Future<void> _rescheduleReminders(
+    SharedPreferences prefs,
+    PrayerSchedule? schedule,
+    bool exact,
+  ) async {
+    final now = DateTime.now();
+    final lead = reminderLeadMinutes(prefs);
+    final duration = Duration(minutes: lead);
+    final disabled =
+        dailyPrayers.where((name) => !_remindersEnabled(prefs, name)).toSet();
+    final reminders = upcomingReminders(
+      schedule?.upcoming(now.add(duration)) ?? [],
+      leadMinutes: lead,
+      disabled: disabled,
+      now: now,
+    );
+    for (final name in dailyPrayers) {
+      final id = _reminderId(name);
+      final time = reminders[name];
+      if (time == null) {
+        await AndroidAlarmManager.cancel(id);
+        if (lead == 0 || disabled.contains(name) || schedule == null) {
+          await NotificationService().cancelPrayerReminder(id);
+        }
+        continue;
+      }
+      await AndroidAlarmManager.oneShotAt(
+        time,
+        id,
+        prayerReminderCallback,
+        exact: exact,
+        wakeup: true,
+        rescheduleOnReboot: true,
+        allowWhileIdle: true,
+        params: {
+          'lead': lead,
+          'prayerTime': time.add(duration).millisecondsSinceEpoch,
+        },
+      );
+    }
+  }
+
   // Schedule a repeating-like refresh by scheduling the next one each run
-  static Future<void> scheduleWidgetRefresh({Duration interval = const Duration(minutes: 5)}) async {
+  static Future<void> scheduleWidgetRefresh({
+    Duration interval = const Duration(minutes: 5),
+  }) async {
     try {
       final when = DateTime.now().add(interval);
       await AndroidAlarmManager.oneShotAt(
         when,
         2999, // unique ID for widget refresh
         widgetRefreshCallback,
-  exact: false,
-  wakeup: true,
+        exact: false,
+        wakeup: true,
         rescheduleOnReboot: true,
         allowWhileIdle: true,
       );
@@ -179,42 +262,46 @@ class PrayerTimeScheduler {
   }
 
   // Schedules a test Adhan alarm in [delay] for the given [prayerName]
-  static Future<void> scheduleTestAlarm({Duration delay = const Duration(minutes: 1), String prayerName = 'Asr'}) async {
-    final when = DateTime.now().add(delay);
-    final id = {
-      'Fajr': _idFajr,
-      'Dhuhr': _idDhuhr,
-      'Asr': _idAsr,
-      'Maghrib': _idMaghrib,
-      'Isha': _idIsha,
-    }[prayerName] ?? _idAsr;
-
+  static Future<bool> scheduleTestAlarm({
+    Duration delay = const Duration(minutes: 1),
+    String prayerName = 'Asr',
+  }) async {
+    final index = dailyPrayers.indexOf(prayerName);
+    if (index < 0 || !await PermissionService.exactAlarmsAllowed()) {
+      return false;
+    }
     try {
-      await AndroidAlarmManager.oneShotAt(
-        when,
-        id,
+      final registered = await AndroidAlarmManager.oneShotAt(
+        DateTime.now().add(delay),
+        _idFajr + index + _testAlarmBase,
         adhanCallback,
         exact: true,
         wakeup: true,
-        alarmClock: true,
-        rescheduleOnReboot: true,
         allowWhileIdle: true,
       );
-    } catch (_) {}
+      await _recordAlarm(
+        registered ? 'scheduled' : 'skipped',
+        'Test',
+        registered ? '' : 'failed',
+      );
+      return registered;
+    } catch (_) {
+      return false;
+    }
   }
 
   // Schedules a daily callback slightly after midnight to (re-)schedule the new day's alarms
   static Future<void> scheduleDailyReschedule() async {
     try {
       final now = DateTime.now();
-      final tomorrow = DateTime(now.year, now.month, now.day).add(const Duration(days: 1));
+      final tomorrow = DateTime(now.year, now.month, now.day + 1);
       // Schedule at 00:05 local time to avoid day boundary race
       final at = DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 0, 5);
       await AndroidAlarmManager.oneShotAt(
         at,
         2997,
         _dailyRescheduleCallback,
-        exact: true,
+        exact: await PermissionService.exactAlarmsAllowed(),
         wakeup: true,
         rescheduleOnReboot: true,
         allowWhileIdle: true,
@@ -227,38 +314,7 @@ class PrayerTimeScheduler {
 @pragma('vm:entry-point')
 Future<void> _dailyRescheduleCallback() async {
   try {
-    final prefs = await SharedPreferences.getInstance();
-    final lat = prefs.getDouble('lastLatitude');
-    final lon = prefs.getDouble('lastLongitude');
-    final method = prefs.getInt('calculationMethod') ?? 2;
-    Map<String, int> offsets = {
-      'Fajr': 0, 'Dhuhr': 0, 'Asr': 0, 'Maghrib': 0, 'Isha': 0,
-    };
-    final perPrayerJson = prefs.getString('perPrayerOffsets');
-    if (perPrayerJson != null) {
-      try {
-        final decoded = json.decode(perPrayerJson);
-        if (decoded is Map) {
-          for (final p in ['Fajr','Dhuhr','Asr','Maghrib','Isha']) {
-            final v = decoded[p];
-            if (v is int) {
-              offsets[p] = v;
-            } else if (v is String) {
-              offsets[p] = int.tryParse(v) ?? 0;
-            }
-          }
-        }
-      } catch (_) {}
-    }
-    if (lat != null && lon != null) {
-      await PrayerTimeScheduler.scheduleForToday(
-        latitude: lat,
-        longitude: lon,
-        calculationMethod: method,
-        prayerOffsets: offsets,
-        notificationsEnabled: true,
-      );
-    }
+    await PrayerTimeScheduler.reschedule();
     // Push the new day's next-prayer data to the widget immediately rather than
     // waiting for the next periodic widgetRefreshCallback tick (up to 5 minutes).
     await WidgetDataService.updateNextPrayerData();

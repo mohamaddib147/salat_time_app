@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'quran_provider.dart';
 import 'quran_settings_screen.dart';
 import 'quran_audio_provider.dart';
+import '../l10n.dart';
 
 class QuranReaderScreen extends StatefulWidget {
   final int startPage;
@@ -60,7 +61,10 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
               children: [
                 Text('${surahInfo['name']}'),
                 Text(
-                  'Page $currentPage / ${quran.totalPagesCount} • Juz ${provider.service.getJuzForPage(currentPage)}',
+                  context.tr(
+                    'Page $currentPage / ${quran.totalPagesCount} • Juz ${provider.service.getJuzForPage(currentPage)}',
+                    'صفحة $currentPage / ${quran.totalPagesCount} • الجزء ${provider.service.getJuzForPage(currentPage)}',
+                  ),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
@@ -69,7 +73,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
             actions: [
               IconButton(
                 icon: const Icon(Icons.map),
-                tooltip: 'Go to Page / Juz / Surah / Ayah',
+                tooltip: context.tr('Go to Page / Juz / Surah / Ayah', 'الانتقال إلى صفحة أو جزء أو سورة أو آية'),
                 onPressed: () async {
                   final page = await _showGoToDialog(context, provider, currentPage);
                   if (page != null) {
@@ -92,26 +96,26 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                   }
                 },
                 itemBuilder: (ctx) => [
-                  const PopupMenuItem(value: 'open_juz', child: Text('Open Juz on Quran.com')),
-                  const PopupMenuItem(value: 'open_page', child: Text('Open Near Page on Quran.com')),
+                  PopupMenuItem(value: 'open_juz', child: Text(context.tr('Open Juz on Quran.com', 'فتح الجزء في Quran.com'))),
+                  PopupMenuItem(value: 'open_page', child: Text(context.tr('Open Near Page on Quran.com', 'فتح موضع الصفحة في Quran.com'))),
                 ],
               ),
               IconButton(
                 icon: const Icon(Icons.tune),
-                tooltip: 'Go to Page',
+                tooltip: context.tr('Go to Page', 'الانتقال إلى صفحة'),
                 onPressed: () async {
                   final ctrl = TextEditingController(text: currentPage.toString());
                   final page = await showDialog<int>(
                     context: context,
                     builder: (ctx) => AlertDialog(
-                      title: const Text('Go to Page'),
+                      title: Text(context.tr('Go to Page', 'الانتقال إلى صفحة')),
                       content: TextField(
                         controller: ctrl,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Page (1–604)'),
+                        decoration: InputDecoration(labelText: context.tr('Page (1–604)', 'الصفحة (1–604)')),
                       ),
                       actions: [
-                        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.tr('Cancel', 'إلغاء'))),
                         TextButton(
                           onPressed: () {
                             final p = int.tryParse(ctrl.text);
@@ -119,7 +123,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                               Navigator.pop(ctx, p);
                             }
                           },
-                          child: const Text('Go'),
+                          child: Text(context.tr('Go', 'انتقال')),
                         ),
                       ],
                     ),
@@ -132,6 +136,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
               ),
               IconButton(
                 icon: const Icon(Icons.settings),
+                tooltip: context.tr('Quran Settings', 'إعدادات القرآن'),
                 onPressed: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const QuranSettingsScreen()),
@@ -146,7 +151,9 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                 final a = refs.first['ayah'] as int;
                 final bookmarked = provider.isVerseBookmarked(s, a);
                 return IconButton(
-                  tooltip: bookmarked ? 'Remove bookmark' : 'Bookmark this page',
+                  tooltip: bookmarked
+                      ? context.tr('Remove bookmark', 'إزالة العلامة')
+                      : context.tr('Bookmark this page', 'حفظ هذه الصفحة'),
                   icon: Icon(bookmarked ? Icons.bookmark : Icons.bookmark_border),
                   onPressed: () => provider.toggleVerseBookmark(s, a),
                 );
@@ -174,7 +181,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                         decoration: BoxDecoration(
                           border: Border(bottom: BorderSide(color: accent.withValues(alpha: 0.2))),
                         ),
-                        child: Text('Juz $juz • Page $page',
+                        child: Text(context.tr('Juz $juz • Page $page', 'الجزء $juz • صفحة $page'),
                             textAlign: TextAlign.center,
                             style: TextStyle(fontWeight: FontWeight.w600, color: fg)),
                       ),
@@ -368,18 +375,18 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
     final res = await showDialog<int>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Go To'),
+        title: Text(context.tr('Go To', 'الانتقال إلى')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: pageCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Page (1–604)')),
-            TextField(controller: juzCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Juz (1–30)')),
-            TextField(controller: surahCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Surah (1–114)')),
-            TextField(controller: ayahCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Ayah (optional)')),
+            TextField(controller: pageCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: context.tr('Page (1–604)', 'الصفحة (1–604)'))),
+            TextField(controller: juzCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: context.tr('Juz (1–30)', 'الجزء (1–30)'))),
+            TextField(controller: surahCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: context.tr('Surah (1–114)', 'السورة (1–114)'))),
+            TextField(controller: ayahCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: context.tr('Ayah (optional)', 'الآية (اختياري)'))),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.tr('Cancel', 'إلغاء'))),
           TextButton(
             onPressed: () {
               int? targetPage;
@@ -397,7 +404,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
               }
               if (targetPage != null) Navigator.pop(ctx, targetPage);
             },
-            child: const Text('Go'),
+            child: Text(context.tr('Go', 'انتقال')),
           ),
         ],
       ),
@@ -418,8 +425,11 @@ class _AudioControlBar extends StatelessWidget {
         final s = audio.currentSurah;
         final v = audio.currentAyah;
         final label = s == null
-            ? 'No verse selected'
-            : 'Surah $s${v != null ? ' • Ayah $v' : ''}';
+            ? context.tr('No verse selected', 'لم يتم اختيار آية')
+            : context.tr(
+                'Surah $s${v != null ? ' • Ayah $v' : ''}',
+                'سورة $s${v != null ? ' • آية $v' : ''}',
+              );
         final pos = audio.position;
         final dur = audio.duration.inMilliseconds == 0 ? const Duration(milliseconds: 1) : audio.duration;
         final progress = (pos.inMilliseconds / dur.inMilliseconds).clamp(0.0, 1.0);
@@ -440,7 +450,11 @@ class _AudioControlBar extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: audio.isPlaying ? 'Pause' : (audio.isPaused ? 'Resume' : 'Play'),
+                    tooltip: audio.isPlaying
+                        ? context.tr('Pause', 'إيقاف مؤقت')
+                        : (audio.isPaused
+                            ? context.tr('Resume', 'استئناف')
+                            : context.tr('Play', 'تشغيل')),
                     icon: Icon(
                       audio.isPlaying ? Icons.pause_circle : Icons.play_circle,
                       color: accent,
@@ -474,12 +488,12 @@ class _AudioControlBar extends StatelessWidget {
                     },
                   ),
                   IconButton(
-                    tooltip: 'Next Ayah',
+                    tooltip: context.tr('Next Ayah', 'الآية التالية'),
                     icon: Icon(Icons.skip_next, color: accent, size: 28),
                     onPressed: audio.nextAyah,
                   ),
                   IconButton(
-                    tooltip: 'Stop',
+                    tooltip: context.tr('Stop', 'إيقاف'),
                     icon: Icon(Icons.stop_circle, color: accent, size: 26),
                     onPressed: () => audio.stopAndClear(),
                   ),

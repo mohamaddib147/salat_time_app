@@ -1,0 +1,6 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="80dp" android:height="80dp" android:viewportWidth="100" android:viewportHeight="100" android:autoMirrored="true">
+    <!-- The dome, doorway and minaret used by the app's Next Prayer card. -->
+    <path android:fillColor="#19FFFFFF" android:fillType="evenOdd"
+        android:pathData="M6,74 Q6,72 8,72 H92 Q94,72 94,74 V80 H6 Z M14,72 V48 A26,26 0,0 1,66 48 V72 Z M32,72 V57 A10,11 0,0 1,52 57 V72 Z M74,72 V30 H83 V72 Z M72,30 L78.5,14 L85,30 Z M38,17 A2,2 0,1 0,42 17 A2,2 0,1 0,38 17 Z" />
+</vector>

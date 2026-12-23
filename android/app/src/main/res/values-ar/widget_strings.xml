@@ -1,0 +1,16 @@
+<resources>
+    <string name="widget_timetable">جدول الصلاة</string>
+    <string name="widget_horizon">الأفق</string>
+    <string name="widget_arch">القوس</string>
+    <string name="widget_next">الصلاة القادمة</string>
+    <string name="widget_location">حدّد موقعك</string>
+    <string name="widget_empty">مواقيت الصلاة غير متاحة</string>
+    <string name="widget_remaining">بعد %1$d دقيقة</string>
+    <string name="widget_fajr">الفجر</string>
+    <string name="widget_dhuhr">الظهر</string>
+    <string name="widget_asr">العصر</string>
+    <string name="widget_maghrib">المغرب</string>
+    <string name="widget_isha">العشاء</string>
+    <string name="widget_remaining_hours">بعد %1$d س</string>
+    <string name="widget_remaining_hours_minutes">بعد %1$d س و%2$d د</string>
+</resources>

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'l10n.dart';
 import 'package:provider/provider.dart';
 import 'splash_screen.dart';
+import 'qibla_screen.dart';
 import 'prayer_times_provider.dart';
 // Quran imports
 import 'quran/quran_provider.dart';
@@ -20,6 +23,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
   // Initialize core services
+  await loadLanguage();
   await NotificationService().init();
   await PrayerTimeScheduler.initialize();
   
@@ -45,12 +49,18 @@ class PrayerGuideApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AppThemeProvider()),
       ],
       child: Consumer<AppThemeProvider>(
-        builder: (context, theme, _) => MaterialApp(
-        title: 'Prayer Guide',
+        builder: (context, theme, _) => ValueListenableBuilder<Locale>(
+        valueListenable: appLocale,
+        builder: (context, locale, _) => MaterialApp(
+        title: 'Salat Time',
+        locale: locale,
+        supportedLocales: const [Locale('en'), Locale('ar')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         themeMode: theme.themeMode,
         theme: theme.lightTheme,
         darkTheme: theme.darkTheme,
         debugShowCheckedModeBanner: false,
+        navigatorObservers: [qiblaRouteObserver],
         home: const SplashScreen(),
         routes: {
           '/bookmarks': (_) => const BookmarksScreen(),
@@ -72,6 +82,7 @@ class PrayerGuideApp extends StatelessWidget {
           }
           return null;
         },
+      ),
       ),
       ),
     );

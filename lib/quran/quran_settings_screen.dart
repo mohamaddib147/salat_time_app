@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'quran_provider.dart';
 import '../widgets/app_background.dart';
+import '../l10n.dart';
 
 class QuranSettingsScreen extends StatelessWidget {
   const QuranSettingsScreen({super.key});
@@ -10,12 +11,12 @@ class QuranSettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
   return Consumer<QuranProvider>(builder: (context, provider, _) {
       return Scaffold(
-        appBar: AppBar(title: Text('Quran Settings')),
+        appBar: AppBar(title: Text(context.tr('Quran Settings', 'إعدادات القرآن'))),
         body: AppBackground(
           child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text('Font', style: TextStyle(fontWeight: FontWeight.bold)),
+            Text(context.tr('Font', 'الخط'), style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: provider.font,
@@ -36,7 +37,7 @@ class QuranSettingsScreen extends StatelessWidget {
               },
             ),
             const SizedBox(height: 16),
-            Text('Font Size', style: TextStyle(fontWeight: FontWeight.bold)),
+            Text(context.tr('Font Size', 'حجم الخط'), style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -55,14 +56,14 @@ class QuranSettingsScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 16),
-            Text('Ayah Marker Style', style: TextStyle(fontWeight: FontWeight.bold)),
+            Text(context.tr('Ayah Marker Style', 'شكل رقم الآية'), style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: provider.marker,
               decoration: const InputDecoration(border: OutlineInputBorder()),
-              items: const [
-                DropdownMenuItem(value: 'circle', child: Text('Circle')),
-                DropdownMenuItem(value: 'ornate', child: Text('Ornate')),
+              items: [
+                DropdownMenuItem(value: 'circle', child: Text(context.tr('Circle', 'دائرة'))),
+                DropdownMenuItem(value: 'ornate', child: Text(context.tr('Ornate', 'مزخرف'))),
               ],
               onChanged: (v) {
                 if (v != null) provider.setMarker(v);
@@ -70,13 +71,13 @@ class QuranSettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             SwitchListTile(
-              title: const Text('Show Translation'),
+              title: Text(context.tr('Show Translation', 'إظهار الترجمة')),
               value: provider.showTranslation,
               onChanged: (val) => provider.setShowTranslation(val),
             ),
             if (provider.showTranslation) ...[
               const SizedBox(height: 8),
-              const Text('Translation', style: TextStyle(fontWeight: FontWeight.bold)),
+              Text(context.tr('Translation', 'الترجمة'), style: TextStyle(fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 value: provider.translationCode,
@@ -100,7 +101,7 @@ class QuranSettingsScreen extends StatelessWidget {
             ],
             const SizedBox(height: 16),
             SwitchListTile(
-              title: const Text('Use Verse End Symbols (۝)'),
+              title: Text(context.tr('Use Verse End Symbols (۝)', 'استخدام رمز نهاية الآية (۝)')),
               value: provider.useVerseEndSymbols,
               onChanged: (val) => provider.setUseVerseEndSymbols(val),
             ),
@@ -108,16 +109,19 @@ class QuranSettingsScreen extends StatelessWidget {
               Padding(
                 padding: const EdgeInsetsDirectional.only(start: 16.0),
                 child: SwitchListTile(
-                  title: const Text('Use Arabic numerals inside ۝'),
-                  subtitle: const Text('Switch between ١٢٣ and 123 inside the marker'),
+                  title: Text(context.tr('Use Arabic numerals inside ۝', 'أرقام عربية داخل ۝')),
+                  subtitle: Text(context.tr('Switch between ١٢٣ and 123 inside the marker', 'التبديل بين ١٢٣ و 123 داخل الرمز')),
                   value: provider.verseEndArabicNumerals,
                   onChanged: (v) => provider.setVerseEndArabicNumerals(v),
                 ),
               ),
             const SizedBox(height: 16),
-            const Text(
-              'Theme is now controlled from the main Settings > Appearance.',
-              style: TextStyle(color: Colors.grey),
+            Text(
+              context.tr(
+                'Theme is now controlled from the main Settings > Appearance.',
+                'يتم التحكم في السمة من الإعدادات > المظهر.',
+              ),
+              style: const TextStyle(color: Colors.grey),
             ),
           ],
           ),

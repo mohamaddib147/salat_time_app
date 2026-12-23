@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'services/widget_data_service.dart';
 
 /// Central design tokens for the app's "Sanctuary" theme (see stitch design
 /// export: DESIGN.md). Nothing outside this file should hardcode a Color —
@@ -113,6 +115,9 @@ class AppThemeProvider extends ChangeNotifier {
           ? 'system'
           : (mode == ThemeMode.dark ? 'dark' : 'light');
       await prefs.setString(_prefsKey, v);
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        await WidgetDataService.refreshWidgets();
+      }
     } catch (_) {}
   }
 

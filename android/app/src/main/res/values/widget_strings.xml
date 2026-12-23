@@ -1,0 +1,16 @@
+<resources>
+    <string name="widget_timetable">Timetable</string>
+    <string name="widget_horizon">Split Horizon</string>
+    <string name="widget_arch">Arch Pill</string>
+    <string name="widget_next">Next prayer</string>
+    <string name="widget_location">Set your location</string>
+    <string name="widget_empty">Prayer times unavailable</string>
+    <string name="widget_remaining">In %1$d min</string>
+    <string name="widget_fajr">Fajr</string>
+    <string name="widget_dhuhr">Dhuhr</string>
+    <string name="widget_asr">Asr</string>
+    <string name="widget_maghrib">Maghrib</string>
+    <string name="widget_isha">Isha</string>
+    <string name="widget_remaining_hours">In %1$d hr</string>
+    <string name="widget_remaining_hours_minutes">In %1$d hr %2$d min</string>
+</resources>

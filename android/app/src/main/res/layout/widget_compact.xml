@@ -1,0 +1,25 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:clipToOutline="true" android:layoutDirection="locale" android:background="@drawable/widget_table">
+    <ImageView android:id="@+id/motif" android:layout_width="76dp" android:layout_height="76dp"
+        android:layout_gravity="bottom|end" android:scaleType="fitCenter" android:visibility="gone" android:importantForAccessibility="no" android:src="@drawable/widget_arch_motif" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="8dp" android:paddingBottom="8dp"
+        android:gravity="center_vertical" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical" android:orientation="vertical">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"  android:orientation="vertical">
+                <TextView android:includeFontPadding="false" android:id="@+id/tv_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textSize="11sp" android:textColor="@color/widget_muted" android:maxLines="1" android:ellipsize="end" android:fontFamily="sans-serif-medium" android:letterSpacing="0.08" android:text="@string/widget_next" />
+                <TextView android:includeFontPadding="false" android:id="@+id/tv_prayer_name" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textSize="22sp" android:textColor="@color/widget_ink" android:maxLines="1" android:ellipsize="end" android:textStyle="bold" android:text="—" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="start" android:orientation="vertical">
+                <TextView android:includeFontPadding="false" android:id="@+id/tv_time" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textSize="20sp" android:textColor="@color/widget_ink" android:maxLines="1" android:ellipsize="end" android:textStyle="bold" android:letterSpacing="-0.025" android:fontFeatureSettings="tnum" />
+                <TextView android:includeFontPadding="false" android:id="@+id/tv_countdown" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textSize="12sp" android:textColor="@color/widget_muted" android:maxLines="1" android:ellipsize="end" android:fontFeatureSettings="tnum" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

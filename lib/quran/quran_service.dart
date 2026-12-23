@@ -62,29 +62,70 @@ class QuranService {
     };
   }
 
-  // Simple keyword search (Arabic contains)
+  // All verses in matching form, built on the first search.
+  static List<(int, int, String)>? _searchIndex;
+
+  /// Arabic search that accepts normal typing against the Uthmani text.
+  /// Only the comparison is normalised; returned verses are unchanged.
   List<Map<String, dynamic>> search(String query, {int max = 100}) {
     final results = <Map<String, dynamic>>[];
-    if (query.trim().isEmpty) return results;
-  final q = stripHarakat(query.trim());
-    for (int s = 1; s <= 114; s++) {
-      final verses = quran.getVerseCount(s);
-      for (int v = 1; v <= verses; v++) {
-    final raw = quran.getVerse(s, v, verseEndSymbol: false);
-    final text = stripHarakat(raw);
-    if (text.contains(q)) {
-          results.add({
-            'surah': s,
-            'ayah': v,
-      'text': raw,
-            'page': quran.getPageNumber(s, v),
-          });
-          if (results.length >= max) return results;
-        }
+    final q = normalizeArabic(query).replaceAll('\u0670', '').trim();
+    if (q.isEmpty) return results;
+    // A typed alef may be written as an alef or as the small "dagger" alef
+    // (sometimes on a silent waw or ya), and the typed word may omit it.
+    final pattern = StringBuffer();
+    for (var i = 0; i < q.length; i++) {
+      final c = q[i];
+      if (c == ' ') {
+        // The text joins the vocative "يا" to the word after it.
+        final vocative = RegExp(r'(^| )يا$').hasMatch(q.substring(0, i));
+        pattern.write(vocative ? '\u0670? ?' : '\u0670? ');
+        continue;
       }
+      if (i > 0 && q[i - 1] != ' ') pattern.write('\u0670?');
+      pattern.write(c == 'ا' ? '(?:ا|[وي]?\u0670)' : RegExp.escape(c));
+    }
+    final regExp = RegExp(pattern.toString());
+    final index =
+        _searchIndex ??= [
+          for (int s = 1; s <= 114; s++)
+            for (int v = 1; v <= quran.getVerseCount(s); v++)
+              (
+                s,
+                v,
+                normalizeArabic(quran.getVerse(s, v, verseEndSymbol: false)),
+              ),
+        ];
+    for (final (s, v, text) in index) {
+      if (!regExp.hasMatch(text)) continue;
+      results.add({
+        'surah': s,
+        'ayah': v,
+        'text': quran.getVerse(s, v, verseEndSymbol: false),
+        'page': quran.getPageNumber(s, v),
+      });
+      if (results.length >= max) break;
     }
     return results;
   }
+
+  static final _marks = RegExp(
+    '[\u0610-\u061A\u064B-\u0653\u0655-\u065F\u06D6-\u06ED\u08D3-\u08FF\u0640]',
+  );
+
+  /// Strips vowel marks and unifies letter forms. Keeps the dagger alef.
+  static String normalizeArabic(String input) => input
+      // Hamza on a carrier, however it is encoded, becomes a plain hamza.
+      .replaceAll(RegExp('[\u0624\u0626\u0654]'), 'ء')
+      // Small high yeh and noon are pronounced letters, not vowel marks.
+      .replaceAll('\u06E7', 'ي')
+      .replaceAll('\u06E8', 'ن')
+      .replaceAll(_marks, '')
+      .replaceAll(RegExp('[ٱأإآ]'), 'ا')
+      .replaceAll('ى', 'ي')
+      .replaceAll('ءا', 'ا')
+      // The text writes "night" with one lam.
+      .replaceAll('الليل', 'اليل');
 
   // Map short codes to quran.Translation enum
   quran.Translation _mapTranslation(String code) {
@@ -246,14 +287,6 @@ class QuranService {
   Map<String, dynamic> searchWordsInTranslation(List<String> words, String code) {
     final res = quran.searchWordsInTranslation(words, translation: _mapTranslation(code));
     return Map<String, dynamic>.from(res);
-  }
-
-  // Strip Arabic diacritics (harakāt) for improved search
-  String stripHarakat(String input) {
-    const marks =
-        '\\u0610\\u0611\\u0612\\u0613\\u0614\\u0615\\u0616\\u0617\\u0618\\u0619\\u061A\\u064B\\u064C\\u064D\\u064E\\u064F\\u0650\\u0651\\u0652\\u0653\\u0654\\u0655\\u0656\\u0657\\u0658\\u0659\\u065A\\u065B\\u065C\\u065D\\u065E\\u065F\\u0670\\u06D6\\u06D7\\u06D8\\u06D9\\u06DA\\u06DB\\u06DC\\u06DF\\u06E0\\u06E1\\u06E2\\u06E3\\u06E4\\u06E7\\u06E8\\u06EA\\u06EB\\u06EC\\u06ED';
-    final reg = RegExp('[$marks]');
-    return input.replaceAll(reg, '');
   }
 
   // Search in translations by simple contains (efficient enough on-device)

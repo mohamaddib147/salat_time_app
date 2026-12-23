@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:quran/quran.dart' as quran;
 import 'quran_provider.dart';
 import 'quran_reader_screen.dart';
+import '../l10n.dart';
 
 /// Embedded Juz list content (no own Scaffold/AppBar) - shown inside the
 /// Quran tab's Surah/Juz segmented toggle.
@@ -59,15 +60,18 @@ class JuzListBody extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('CONTINUE READING',
+                          Text(context.tr('CONTINUE READING', 'متابعة القراءة'),
                               style: theme.textTheme.labelMedium
-                                  ?.copyWith(color: colorScheme.secondaryContainer, letterSpacing: 1.5)),
+                                  ?.copyWith(color: colorScheme.secondaryContainer, letterSpacing: context.isArabic ? 0 : 1.5)),
                           const SizedBox(height: 4),
-                          Text('Juz $currentJuz',
+                          Text(context.tr('Juz $currentJuz', 'الجزء $currentJuz'),
                               style: theme.textTheme.titleLarge
                                   ?.copyWith(color: colorScheme.onPrimary, fontWeight: FontWeight.w700)),
                           Text(
-                            '${quran.getSurahName(startRef.surah)} (Ayah ${startRef.ayah}) - ${quran.getSurahName(endSurah)}',
+                            context.tr(
+                              '${quran.getSurahName(startRef.surah)} (Ayah ${startRef.ayah}) - ${quran.getSurahName(endSurah)}',
+                              '${quran.getSurahNameArabic(startRef.surah)} (آية ${startRef.ayah}) - ${quran.getSurahNameArabic(endSurah)}',
+                            ),
                             style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onPrimary.withValues(alpha: 0.7)),
                           ),
                         ],
@@ -95,8 +99,14 @@ class JuzListBody extends StatelessWidget {
               backgroundColor: theme.colorScheme.surfaceContainerHigh,
               child: Text('$juz', style: theme.textTheme.labelLarge),
             ),
-            title: Text('${quran.getSurahName(startRef.surah)} ${startRef.ayah}'),
-            subtitle: Text('${quran.getSurahName(endSurah)} • Pg $startPage-$endPage'),
+            title: Text(context.tr(
+              '${quran.getSurahName(startRef.surah)} ${startRef.ayah}',
+              '${quran.getSurahNameArabic(startRef.surah)} ${startRef.ayah}',
+            )),
+            subtitle: Text(context.tr(
+              '${quran.getSurahName(endSurah)} • Pg $startPage-$endPage',
+              '${quran.getSurahNameArabic(endSurah)} • ص $startPage-$endPage',
+            )),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
               Navigator.push(

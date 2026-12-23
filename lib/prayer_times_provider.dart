@@ -5,8 +5,11 @@ import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
+import 'l10n.dart';
 import 'services/prayer_time_scheduler.dart';
-import 'services/audio_service.dart';
+import 'services/prayer_schedule.dart';
+import 'services/prayer_reminders.dart';
+import 'services/ramadan_mode.dart';
 import 'services/notification_service.dart';
 import 'services/widget_data_service.dart';
 
@@ -21,6 +24,26 @@ const String _prefsKeyShowImsak = 'show_imsak';
 const String _prefsKeyTimeOffset = 'timeOffsetMinutes';
 // New: per-prayer offsets (JSON stored)
 const String _prefsKeyPerPrayerOffsets = 'perPrayerOffsets';
+
+const Map<int, String> calculationMethodsArabic = {
+  1: 'جامعة العلوم الإسلامية، كراتشي',
+  2: 'الجمعية الإسلامية لأمريكا الشمالية',
+  3: 'رابطة العالم الإسلامي',
+  4: 'جامعة أم القرى، مكة المكرمة',
+  5: 'الهيئة المصرية العامة للمساحة',
+  7: 'معهد الجيوفيزياء، جامعة طهران',
+  8: 'منطقة الخليج',
+  9: 'الكويت',
+  10: 'قطر',
+  11: 'المجلس الإسلامي في سنغافورة',
+  12: 'اتحاد المنظمات الإسلامية في فرنسا',
+  13: 'رئاسة الشؤون الدينية التركية',
+  14: 'الإدارة الدينية لمسلمي روسيا',
+  15: 'لجنة رؤية الهلال العالمية',
+  16: 'دبي (غير رسمي)',
+  0: 'الشيعة الاثنا عشرية',
+  99: 'الرابطة الإسلامية في السويد',
+};
 
 const Map<int, String> calculationMethods = {
   1: 'University of Islamic Sciences, Karachi',
@@ -45,18 +68,28 @@ const Map<int, String> calculationMethods = {
 // Order list removed; we restrict next-prayer logic to the five daily prayers only.
 
 class PrayerTimesProvider extends ChangeNotifier {
-  Position? _currentPosition;
-  Map<String, dynamic>? _prayerTimes;
-  Map<String, dynamic>? _hijriDateInfo;
-  Map<String, dynamic>? _gregorianDateInfo;
+  PrayerSchedule? _schedule;
+  ({double latitude, double longitude})? get savedCoordinates {
+    final schedule = _schedule;
+    if (schedule == null) return null;
+    return (latitude: schedule.latitude, longitude: schedule.longitude);
+  }
+  late final Future<void> ready;
+  String? get locationLabel =>
+      _lastUsedLocationSource == 'address' ? _lastUsedCity : null;
+  bool _hanafi = false;
+  bool get hanafi => _hanafi;
+  int _locationRequest = 0;
   String? _errorMessage;
   bool _isLoading = false;
   List<String> _recentLocations = [];
   bool _is24HourFormat = false;
   int _calculationMethod = 2; // ISNA
   String? _lastUsedLocationSource;
+  bool _methodChosen = true;
   String? _lastUsedCity;
   bool _showImsak = false;
+  RamadanMode _ramadanMode = RamadanMode.auto;
   Timer? _nextPrayerTimer;
   String? _nextPrayerName;
   DateTime? _nextPrayerDateTime;
@@ -92,15 +125,16 @@ class PrayerTimesProvider extends ChangeNotifier {
   };
 
   // Getters
-  Map<String, dynamic>? get prayerTimes => _showImsak ? _prayerTimes : _filterImsak();
-  Map<String, dynamic>? get hijriDateInfo => _hijriDateInfo;
-  Map<String, dynamic>? get gregorianDateInfo => _gregorianDateInfo;
   String? get errorMessage => _errorMessage;
   bool get isLoading => _isLoading;
   List<String> get recentLocations => _recentLocations;
   bool get is24HourFormat => _is24HourFormat;
   int get calculationMethod => _calculationMethod;
+
+  /// False for people who set a location before the app asked for a method.
+  bool get methodChosen => _methodChosen;
   bool get showImsak => _showImsak;
+  RamadanMode get ramadanMode => _ramadanMode;
   String? get lastUsedLocationSource => _lastUsedLocationSource;
   String? get nextPrayerName => _nextPrayerName;
   DateTime? get nextPrayerDateTime => _nextPrayerDateTime;
@@ -111,24 +145,17 @@ class PrayerTimesProvider extends ChangeNotifier {
   bool getAdhanEnabled(String prayer) => _adhanEnabled[prayer] ?? true;
   String? getAdhanFile(String prayer) => _adhanFiles[prayer];
 
-  Map<int, String> get availableCalculationMethods => calculationMethods;
+  Map<int, String> get availableCalculationMethods =>
+      trGlobal('en', 'ar') == 'ar'
+          ? calculationMethodsArabic
+          : calculationMethods;
 
-  // Updated: apply per-prayer offset when provided
-  String formatTime(String time24, {String? prayerName}) {
-    try {
-      final parsedTime = DateFormat('HH:mm').parse(time24);
-      final offset = prayerName != null ? (_prayerOffsets[prayerName] ?? 0) : 0;
-      final adjusted = parsedTime.add(Duration(minutes: offset));
-      return _is24HourFormat
-          ? DateFormat('HH:mm').format(adjusted)
-          : DateFormat('h:mm a').format(adjusted);
-    } catch (e) {
-      return time24;
-    }
-  }
+  String formatTime(DateTime instant) => DateFormat(
+    _is24HourFormat ? 'HH:mm' : 'h:mm a',
+  ).format(instant.toLocal());
 
   PrayerTimesProvider() {
-    _loadPreferences();
+    ready = _loadPreferences();
   }
 
   @override
@@ -137,59 +164,79 @@ class PrayerTimesProvider extends ChangeNotifier {
     super.dispose();
   }
 
-  Map<String, dynamic>? _filterImsak() {
-    if (_prayerTimes == null) return null;
-    var filtered = Map<String, dynamic>.from(_prayerTimes!);
-    if (!_showImsak) {
-      filtered.remove('Imsak');
-    }
-    return filtered;
-  }
-
   Future<void> fetchTimesByGps() async {
+    final request = ++_locationRequest;
     try {
       _isLoading = true;
       _errorMessage = null;
       notifyListeners();
-
       // Request location permission
       LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
       }
 
-      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
-        _errorMessage = 'Location permission denied';
-        _isLoading = false;
-        notifyListeners();
+      if (request != _locationRequest) return;
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        _errorMessage = trGlobal(
+          'Location permission denied. Choose a city in Settings.',
+          'تم رفض إذن الموقع. اختر مدينة من الإعدادات.',
+        );
         return;
       }
-
-      // Get current position
-      final position = await Geolocator.getCurrentPosition();
-      _currentPosition = position;
-
-      // Fetch prayer times using coordinates
-      await fetchTimesByCoordinates(position.latitude, position.longitude);
-    } catch (e) {
-      _errorMessage = 'Error getting location: $e';
-      _isLoading = false;
-      notifyListeners();
+      Position? position;
+      try {
+        position = await Geolocator.getCurrentPosition().timeout(
+          const Duration(seconds: 12),
+        );
+      } catch (_) {
+        position = await Geolocator.getLastKnownPosition();
+      }
+      if (request != _locationRequest) return;
+      if (position == null) {
+        _errorMessage = trGlobal(
+          'GPS is unavailable. Choose a city in Settings or retry.',
+          'تعذر استخدام GPS. اختر مدينة من الإعدادات أو أعد المحاولة.',
+        );
+        return;
+      }
+      await _saveLocation(position.latitude, position.longitude, null);
+    } catch (_) {
+      if (request == _locationRequest) {
+        _errorMessage = trGlobal(
+          'Could not get your location.',
+          'تعذر تحديد موقعك.',
+        );
+      }
+    } finally {
+      if (request == _locationRequest) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
   Future<void> _loadPreferences() async {
     final prefs = await SharedPreferences.getInstance();
     _is24HourFormat = prefs.getBool(_prefsKeyIs24Hour) ?? false;
+    _methodChosen = prefs.containsKey(_prefsKeyCalculationMethod);
     _calculationMethod = prefs.getInt(_prefsKeyCalculationMethod) ?? 2;
+    _hanafi = prefs.getBool('hanafiAsr') ?? false;
     _showImsak = prefs.getBool(_prefsKeyShowImsak) ?? false;
+    _ramadanMode = RamadanMode.fromPreference(prefs.getString('ramadanMode'));
     _recentLocations = prefs.getStringList(_prefsKeyRecentLocations) ?? [];
     _lastUsedLocationSource = prefs.getString(_prefsKeyLastSource);
     _lastUsedCity = prefs.getString(_prefsKeyLastAddress);
     _timeOffsetMinutes = prefs.getInt(_prefsKeyTimeOffset) ?? 0;
     _notificationsEnabled = prefs.getBool('notifications_enabled') ?? true;
-    for (final p in ['Fajr','Dhuhr','Asr','Maghrib','Isha']) {
-      _adhanEnabled[p] = prefs.getBool('adhan_enabled_${p.toLowerCase()}') ?? true;
+    _reminderMinutes = reminderLeadMinutes(prefs);
+    _disabledReminders.addAll(dailyPrayers.where(
+      (prayer) => prefs.getBool(reminderEnabledKey(prayer)) == false,
+    ));
+    for (final p in ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha']) {
+      _adhanEnabled[p] =
+          prefs.getBool('adhan_enabled_${p.toLowerCase()}') ?? true;
       _adhanFiles[p] = prefs.getString('adhan_file_${p.toLowerCase()}');
     }
 
@@ -212,18 +259,31 @@ class PrayerTimesProvider extends ChangeNotifier {
       if (_timeOffsetMinutes != 0) {
         _prayerOffsets.updateAll((key, value) => _timeOffsetMinutes);
       }
-      await prefs.setString(_prefsKeyPerPrayerOffsets, jsonEncode(_prayerOffsets));
+      await prefs.setString(
+        _prefsKeyPerPrayerOffsets,
+        jsonEncode(_prayerOffsets),
+      );
     }
-    
-    // If we have a last used location, fetch times for it
-    if (_lastUsedLocationSource == 'gps' && 
-        prefs.containsKey(_prefsKeyLastLat) && 
-        prefs.containsKey(_prefsKeyLastLon)) {
-      double lat = prefs.getDouble(_prefsKeyLastLat)!;
-      double lon = prefs.getDouble(_prefsKeyLastLon)!;
-      fetchTimesByCoordinates(lat, lon);
-    } else if (_lastUsedLocationSource == 'address' && _lastUsedCity != null) {
-      fetchTimesByAddress(_lastUsedCity!);
+
+    _schedule = PrayerSchedule.fromPreferences(prefs);
+    if (_schedule != null) {
+      await _refresh();
+    } else {
+      notifyListeners();
+    }
+  }
+
+  Future<void> initializeLocation() async {
+    await ready;
+    if (_schedule != null || _isLoading) return;
+    try {
+      final permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.always ||
+          permission == LocationPermission.whileInUse) {
+        await fetchTimesByGps();
+      }
+    } catch (_) {
+      // Devices without a location implementation can enter a city.
     }
   }
 
@@ -243,8 +303,11 @@ class PrayerTimesProvider extends ChangeNotifier {
     if ((_prayerOffsets[prayer] ?? 0) == clamped) return;
     _prayerOffsets[prayer] = clamped;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefsKeyPerPrayerOffsets, jsonEncode(_prayerOffsets));
-    notifyListeners();
+    await prefs.setString(
+      _prefsKeyPerPrayerOffsets,
+      jsonEncode(_prayerOffsets),
+    );
+    await _refresh();
   }
 
   // Notifications master toggle
@@ -252,7 +315,36 @@ class PrayerTimesProvider extends ChangeNotifier {
     _notificationsEnabled = enabled;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('notifications_enabled', enabled);
+    if (!enabled && defaultTargetPlatform == TargetPlatform.android) {
+      await NotificationService().cancelAdhanNotification();
+    }
+    await _refresh();
+  }
+
+  int _reminderMinutes = 0;
+  final _disabledReminders = <String>{};
+  int get reminderMinutes => _reminderMinutes;
+  bool reminderEnabled(String prayer) => !_disabledReminders.contains(prayer);
+
+  Future<void> setReminderMinutes(int minutes) async {
+    if (!reminderLeadOptions.contains(minutes) || _reminderMinutes == minutes) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(reminderLeadKey, minutes);
+    _reminderMinutes = minutes;
     notifyListeners();
+    await PrayerTimeScheduler.reschedule();
+  }
+
+  Future<void> setReminderEnabled(String prayer, bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(reminderEnabledKey(prayer), enabled);
+    if (enabled) {
+      _disabledReminders.remove(prayer);
+    } else {
+      _disabledReminders.add(prayer);
+    }
+    notifyListeners();
+    await PrayerTimeScheduler.reschedule();
   }
 
   // Per-prayer Adhan toggle
@@ -260,7 +352,7 @@ class PrayerTimesProvider extends ChangeNotifier {
     _adhanEnabled[prayer] = enabled;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('adhan_enabled_${prayer.toLowerCase()}', enabled);
-    notifyListeners();
+    await _refresh();
   }
 
   // Per-prayer Adhan file
@@ -276,174 +368,119 @@ class PrayerTimesProvider extends ChangeNotifier {
   }
 
   Future<void> fetchTimesByAddress(String address) async {
+    address = address.trim();
+    if (address.isEmpty) return;
+    final request = ++_locationRequest;
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
     try {
-      _isLoading = true;
-      _errorMessage = null;
-      notifyListeners();
-
-      // First, geocode the address to get coordinates
-      final geocodingUrl = Uri.parse(
-          'https://nominatim.openstreetmap.org/search?format=json&q=${Uri.encodeComponent(address)}');
-      
-      final response = await http.get(geocodingUrl, headers: {
-        'User-Agent': 'SalatTimeApp/1.0',
+      final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
+        'format': 'json',
+        'q': address,
+        'limit': '1',
       });
-
-      if (response.statusCode == 200) {
-        final List<dynamic> locations = json.decode(response.body);
-        if (locations.isNotEmpty) {
-          final location = locations.first;
-          final double lat = double.parse(location['lat']);
-          final double lon = double.parse(location['lon']);
-          
-          // Save the location
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setString(_prefsKeyLastSource, 'address');
-          await prefs.setString(_prefsKeyLastAddress, address);
-          await prefs.setDouble(_prefsKeyLastLat, lat);
-          await prefs.setDouble(_prefsKeyLastLon, lon);
-          
-          _lastUsedLocationSource = 'address';
-          _lastUsedCity = address;
-          
-          // Now fetch prayer times for these coordinates
-          await fetchTimesByCoordinates(lat, lon);
-          
-          // Add to recent locations if not already present
-          if (!_recentLocations.contains(address)) {
-            _recentLocations.insert(0, address);
-            if (_recentLocations.length > 5) {
-              _recentLocations.removeLast();
-            }
-            await prefs.setStringList(_prefsKeyRecentLocations, _recentLocations);
-          }
-        } else {
-          _errorMessage = 'Location not found';
-          notifyListeners();
-        }
-      } else {
-        _errorMessage = 'Failed to get location coordinates';
+      final response = await http
+          .get(uri, headers: {'User-Agent': 'SalatTimeApp/1.0'})
+          .timeout(const Duration(seconds: 12));
+      if (request != _locationRequest) return;
+      if (response.statusCode != 200) throw const FormatException();
+      final locations = jsonDecode(response.body) as List;
+      if (locations.isEmpty) {
+        _errorMessage = trGlobal(
+          'City not found. Try another name.',
+          'المدينة غير موجودة. جرّب اسماً آخر.',
+        );
+        return;
+      }
+      final result = locations.first;
+      await _saveLocation(
+        double.parse(result['lat']),
+        double.parse(result['lon']),
+        address,
+      );
+      if (!_recentLocations.contains(address)) {
+        _recentLocations = [address, ..._recentLocations].take(5).toList();
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setStringList(_prefsKeyRecentLocations, _recentLocations);
+      }
+    } catch (_) {
+      if (request == _locationRequest) {
+        _errorMessage = trGlobal(
+          'City search needs an internet connection. Please try again.',
+          'البحث عن المدينة يحتاج إلى الإنترنت. حاول مرة أخرى.',
+        );
+      }
+    } finally {
+      if (request == _locationRequest) {
+        _isLoading = false;
         notifyListeners();
       }
-    } catch (e) {
-      _errorMessage = 'Error: $e';
-      notifyListeners();
-    } finally {
-      _isLoading = false;
-      notifyListeners();
     }
+  }
+
+  Future<void> _saveLocation(
+    double latitude,
+    double longitude,
+    String? address,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    _lastUsedLocationSource = address == null ? 'gps' : 'address';
+    _lastUsedCity = address;
+    await Future.wait([
+      prefs.setDouble(_prefsKeyLastLat, latitude),
+      prefs.setDouble(_prefsKeyLastLon, longitude),
+      prefs.setString(_prefsKeyLastSource, _lastUsedLocationSource!),
+      if (address != null)
+        prefs.setString(_prefsKeyLastAddress, address)
+      else
+        prefs.remove(_prefsKeyLastAddress),
+    ]);
+    await _refresh();
   }
 
   Future<void> setCalculationMethod(int method) async {
-    if (_calculationMethod != method) {
-      _calculationMethod = method;
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt(_prefsKeyCalculationMethod, method);
-      
-      // Refresh prayer times with new calculation method
-      if (_lastUsedLocationSource == 'gps' && _currentPosition != null) {
-        await fetchTimesByCoordinates(_currentPosition!.latitude, _currentPosition!.longitude);
-      } else if (_lastUsedLocationSource == 'address' && _lastUsedCity != null) {
-        await fetchTimesByAddress(_lastUsedCity!);
-      }
-      
-      notifyListeners();
+    _calculationMethod = method;
+    _methodChosen = true;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_prefsKeyCalculationMethod, method);
+    await _refresh();
+  }
+
+  Future<void> setHanafi(bool value) async {
+    _hanafi = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('hanafiAsr', value);
+    await _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final prefs = await SharedPreferences.getInstance();
+    _schedule = PrayerSchedule.fromPreferences(prefs);
+    _calculateAndSetNextPrayer();
+    notifyListeners();
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      if (_schedule != null) await WidgetDataService.updateNextPrayerData();
+      await PrayerTimeScheduler.reschedule();
     }
   }
 
-  Future<void> fetchTimesByCoordinates(double latitude, double longitude) async {
+  Map<String, DateTime>? getPrayerTimesForDate(DateTime date) {
     try {
-      _isLoading = true;
-      _errorMessage = null;
-      notifyListeners();
-
-      final response = await http.get(Uri.parse(
-          'https://api.aladhan.com/v1/timings/${DateTime.now().toString().split(' ')[0]}?latitude=$latitude&longitude=$longitude&method=$_calculationMethod'));
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        if (data['code'] == 200) {
-          _prayerTimes = Map<String, dynamic>.from(data['data']['timings']);
-          _hijriDateInfo = data['data']['date']['hijri'];
-          _gregorianDateInfo = data['data']['date']['gregorian'];
-          
-          // Save the coordinates
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setString(_prefsKeyLastSource, 'gps');
-          await prefs.setDouble(_prefsKeyLastLat, latitude);
-          await prefs.setDouble(_prefsKeyLastLon, longitude);
-          
-          _lastUsedLocationSource = 'gps';
-          _currentPosition = Position(
-            latitude: latitude,
-            longitude: longitude,
-            timestamp: DateTime.now(),
-            accuracy: 0,
-            altitude: 0,
-            heading: 0,
-            speed: 0,
-            speedAccuracy: 0,
-            altitudeAccuracy: 0,
-            headingAccuracy: 0,
-          );
-          
-          // Update next prayer time
-          _updateNextPrayer();
-
-          // Schedule alarms for the day (Android)
-          try {
-            await PrayerTimeScheduler.scheduleForToday(
-              latitude: latitude,
-              longitude: longitude,
-              calculationMethod: _calculationMethod,
-              prayerOffsets: _prayerOffsets,
-              adhanEnabled: {
-                'Fajr': _adhanEnabled['Fajr'] ?? true,
-                'Dhuhr': _adhanEnabled['Dhuhr'] ?? true,
-                'Asr': _adhanEnabled['Asr'] ?? true,
-                'Maghrib': _adhanEnabled['Maghrib'] ?? true,
-                'Isha': _adhanEnabled['Isha'] ?? true,
-              },
-              notificationsEnabled: _notificationsEnabled,
-            );
-          } catch (_) {}
-        } else {
-          _errorMessage = 'Failed to get prayer times';
-        }
-      } else {
-        _errorMessage = 'Server error: ${response.statusCode}';
-      }
-    } catch (e) {
-      _errorMessage = 'Error: $e';
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
-  }
-
-  Future<Map<String, dynamic>?> getPrayerTimesForDate(DateTime date) async {
-    try {
-      final response = await http.get(Uri.parse(
-          'https://api.aladhan.com/v1/timings/${DateFormat('yyyy-MM-dd').format(date)}?latitude=${_currentPosition?.latitude ?? 0}&longitude=${_currentPosition?.longitude ?? 0}&method=$_calculationMethod'));
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        if (data['code'] == 200) {
-          return Map<String, dynamic>.from(data['data']['timings']);
-        } else {
-          return null;
-        }
-      } else {
-        return null;
-      }
-    } catch (e) {
+      return _schedule?.day(date);
+    } on ArgumentError {
       return null;
     }
   }
-  
-  void _updateNextPrayer() {
-    _calculateAndSetNextPrayer();
+
+  Future<void> setRamadanMode(RamadanMode mode) async {
+    await ready;
+    final prefs = await SharedPreferences.getInstance();
+    _ramadanMode = mode;
+    notifyListeners();
+    await prefs.setString('ramadanMode', mode.name);
   }
+
   Future<void> updateImsakVisibility(bool show) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_prefsKeyShowImsak, show);
@@ -456,101 +493,34 @@ class PrayerTimesProvider extends ChangeNotifier {
     _is24HourFormat = !_is24HourFormat;
     await prefs.setBool(_prefsKeyIs24Hour, _is24HourFormat);
     notifyListeners();
+    await WidgetDataService.updateNextPrayerData();
   }
 
   void _calculateAndSetNextPrayer() {
     _nextPrayerTimer?.cancel();
-    if (_prayerTimes == null) {
+    final now = DateTime.now();
+    try {
+      final next = _schedule?.upcoming(now).firstOrNull;
+      _nextPrayerName = next?.key;
+      _nextPrayerDateTime = next?.value;
+    } on ArgumentError {
       _nextPrayerName = null;
       _nextPrayerDateTime = null;
-      notifyListeners();
-      return;
+      _errorMessage = trGlobal(
+        'Prayer times are unavailable for this location and date.',
+        'أوقات الصلاة غير متاحة لهذا الموقع والتاريخ.',
+      );
     }
-
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    DateTime? nextPrayerTime;
-    String? nextPrayerName;
-
-    // Use adjusted times with per-prayer offsets
-  // Only consider the five daily prayers for "next" determination
-  for (String prayer in const ['Fajr','Dhuhr','Asr','Maghrib','Isha']) {
-      final timeStr = _prayerTimes![prayer];
-      if (timeStr == null) continue;
-
-      try {
-        final parts = timeStr.split(':');
-        if (parts.length != 2) continue;
-
-        final hour = int.parse(parts[0]);
-    final minute = int.parse(parts[1].replaceAll(RegExp(r'[^0-9]'), ''));
-        var prayerTime = today.add(Duration(hours: hour, minutes: minute));
-        // apply offset
-        final offset = _prayerOffsets[prayer] ?? 0;
-        prayerTime = prayerTime.add(Duration(minutes: offset));
-
-        if (prayerTime.isAfter(now)) {
-          nextPrayerTime = prayerTime;
-          nextPrayerName = prayer;
-          break;
-        }
-      } catch (e) {
-        continue;
-      }
-    }
-
-    // If no prayer found today, next is tomorrow's Fajr
-    if (nextPrayerName == null) {
-      final fajrStr = _prayerTimes!['Fajr'];
-      if (fajrStr != null) {
-        try {
-          final parts = fajrStr.split(':');
-          if (parts.length == 2) {
-            final hour = int.parse(parts[0]);
-            final minute = int.parse(parts[1].replaceAll(RegExp(r'[^0-9]'), ''));
-            final tomorrow = today.add(const Duration(days: 1));
-            var prayerTime = tomorrow.add(Duration(hours: hour, minutes: minute));
-            final offset = _prayerOffsets['Fajr'] ?? 0;
-            prayerTime = prayerTime.add(Duration(minutes: offset));
-            nextPrayerTime = prayerTime;
-            nextPrayerName = 'Fajr';
-          }
-        } catch (e) {
-          nextPrayerTime = null;
-          nextPrayerName = null;
-        }
-      }
-    }
-
-    final hasChanged = _nextPrayerName != nextPrayerName || _nextPrayerDateTime != nextPrayerTime;
-
-    _nextPrayerName = nextPrayerName;
-    _nextPrayerDateTime = nextPrayerTime;
-
-    if (hasChanged) {
-      notifyListeners();
-      // Update home widget data when next prayer changes (UTC epoch persisted inside)
-      // ignore: unawaited_futures
-      WidgetDataService.updateNextPrayerData(this);
-    }
-
     if (_nextPrayerDateTime != null) {
-      var timeUntilNext = _nextPrayerDateTime!.difference(now) + const Duration(seconds: 2);
+      var timeUntilNext =
+          _nextPrayerDateTime!.difference(now) + const Duration(seconds: 2);
       if (timeUntilNext.isNegative) {
         timeUntilNext = const Duration(seconds: 30);
       }
       _nextPrayerTimer = Timer(timeUntilNext, () async {
-        // Foreground fallback: Play Adhan when the next prayer time triggers and show notification
-        try {
-          if (_notificationsEnabled && _nextPrayerName != null && (_adhanEnabled[_nextPrayerName!] ?? true)) {
-            // Show notification first, then play Adhan
-            await NotificationService().showAdhanNotification(_nextPrayerName!);
-            await AudioService().playAdhanFor(_nextPrayerName!);
-          }
-        } catch (_) {}
         _calculateAndSetNextPrayer();
+        notifyListeners();
       });
     }
   }
 }
-

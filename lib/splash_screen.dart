@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'adhan_reliability_screen.dart';
 import 'home_screen_new.dart';
+import 'l10n.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -9,14 +12,22 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 900),
   );
-  late final Animation<double> _fade = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
-  late final Animation<double> _scale = Tween<double>(begin: 0.85, end: 1.0)
-      .animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutBack));
+  late final Animation<double> _fade = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeOut,
+  );
+  late final Animation<double> _scale = Tween<double>(
+    begin: 0.85,
+    end: 1.0,
+  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutBack));
+
+  Timer? _navigationTimer;
 
   @override
   void initState() {
@@ -27,16 +38,27 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
   @override
   void dispose() {
+    _navigationTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
 
   void _navigateToHome() {
-    Timer(const Duration(seconds: 3), () {
+    _navigationTimer = Timer(const Duration(seconds: 3), () async {
+      final prefs = await SharedPreferences.getInstance();
+      final needsSetup =
+          prefs.getBool(adhanSetupCompleteKey) != true &&
+          !prefs.containsKey('lastLatitude');
       if (mounted) {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (context) => const HomeScreen()),
+          MaterialPageRoute(
+            builder:
+                (context) =>
+                    needsSetup
+                        ? const AdhanReliabilityScreen(onboarding: true)
+                        : const HomeScreen(),
+          ),
         );
       }
     });
@@ -72,21 +94,24 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                       ),
                       child: Padding(
                         padding: const EdgeInsets.all(16),
-                        child: Image.asset('assets/images/logo.png', fit: BoxFit.contain),
+                        child: Image.asset(
+                          'assets/images/logo.png',
+                          fit: BoxFit.contain,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 28),
                     Text(
-                      'Salat Time',
+                      context.tr('Salat Time', 'مواقيت الصلاة'),
                       style: theme.textTheme.displaySmall?.copyWith(
                         fontWeight: FontWeight.w800,
                         color: Colors.white,
-                        letterSpacing: 0.5,
+                        letterSpacing: context.isArabic ? 0 : 0.5,
                       ),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'A quiet moment of prayer.',
+                      context.tr('A quiet moment of prayer.', 'لحظة سكينة للصلاة.'),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: Colors.white.withValues(alpha: 0.85),
                       ),
@@ -96,7 +121,9 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                       width: 28,
                       height: 28,
                       child: CircularProgressIndicator(
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white.withValues(alpha: 0.85)),
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          Colors.white.withValues(alpha: 0.85),
+                        ),
                         strokeWidth: 2.6,
                       ),
                     ),

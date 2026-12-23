@@ -4,12 +4,13 @@ import 'package:quran/quran.dart' as quran;
 import 'quran_provider.dart';
 import 'quran_reader_screen.dart';
 import '../widgets/app_background.dart';
+import '../l10n.dart';
 
 /// A small, deliberately non-exhaustive set of well-known named verses.
 /// Extend as desired - there's no attempt here to be a complete database.
-const Map<(int, int), String> _namedVerses = {
-  (2, 255): 'Ayat al-Kursi',
-  (24, 35): "Ayat an-Nur",
+const Map<(int, int), (String, String)> _namedVerses = {
+  (2, 255): ('Ayat al-Kursi', 'آية الكرسي'),
+  (24, 35): ('Ayat an-Nur', 'آية النور'),
 };
 
 const List<Color> _accentPalette = [
@@ -28,12 +29,12 @@ class BookmarksScreen extends StatelessWidget {
         final items = provider.verseBookmarks;
         final theme = Theme.of(context);
         return Scaffold(
-          appBar: AppBar(title: const Text('Bookmarks')),
+          appBar: AppBar(title: Text(context.tr('Bookmarks', 'العلامات'))),
           body: AppBackground(
             child: items.isEmpty
                 ? Center(
                     child: Text(
-                      'No bookmarks yet',
+                      context.tr('No bookmarks yet', 'لا توجد علامات بعد'),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
                       ),
@@ -44,7 +45,9 @@ class BookmarksScreen extends StatelessWidget {
                     itemCount: items.length,
                     itemBuilder: (context, index) {
                       final (surah, ayah) = items[index];
-                      final label = _namedVerses[(surah, ayah)];
+                      final named = _namedVerses[(surah, ayah)];
+                      final label = named == null ? null : context.tr(named.$1, named.$2);
+                      final ayahText = context.tr('Ayah $ayah', 'آية $ayah');
                       final text = quran.getVerse(surah, ayah, verseEndSymbol: false);
                       final accent = _accentPalette[index % _accentPalette.length];
                       final page = quran.getPageNumber(surah, ayah);
@@ -71,7 +74,7 @@ class BookmarksScreen extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: theme.colorScheme.surfaceContainerLow,
                             borderRadius: BorderRadius.circular(16),
-                            border: Border(left: BorderSide(color: accent, width: 4)),
+                            border: BorderDirectional(start: BorderSide(color: accent, width: 4)),
                           ),
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
@@ -87,13 +90,13 @@ class BookmarksScreen extends StatelessWidget {
                                           Icon(Icons.bookmark, size: 16, color: accent),
                                           const SizedBox(width: 6),
                                           Text(
-                                            quran.getSurahName(surah),
+                                            context.isArabic ? quran.getSurahNameArabic(surah) : quran.getSurahName(surah),
                                             style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                                           ),
                                         ],
                                       ),
                                       Text(
-                                        label != null ? 'Ayah $ayah • $label' : 'Ayah $ayah',
+                                        label != null ? '$ayahText • $label' : ayahText,
                                         style: theme.textTheme.bodySmall?.copyWith(
                                           color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                                         ),
@@ -110,6 +113,7 @@ class BookmarksScreen extends StatelessWidget {
                                 ),
                                 IconButton(
                                   icon: const Icon(Icons.delete_outline),
+                                  tooltip: context.tr('Remove bookmark', 'إزالة العلامة'),
                                   onPressed: () => provider.removeVerseBookmark(surah, ayah),
                                 ),
                               ],

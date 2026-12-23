@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'brand_marks.dart';
+import '../l10n.dart';
 
 /// Persistent header shown above every top-level tab: logo mark + wordmark,
 /// search icon, profile/account icon. Matches the shared row present on
@@ -26,7 +27,7 @@ class AppShellHeader extends StatelessWidget {
             const AppLogoMark(size: 32),
             const SizedBox(width: 10),
             Text(
-              'Salat Time',
+              context.tr('Salat Time', 'مواقيت الصلاة'),
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     color: colorScheme.primary,
                     fontWeight: FontWeight.w700,
@@ -35,11 +36,14 @@ class AppShellHeader extends StatelessWidget {
             const Spacer(),
             IconButton(
               icon: const Icon(Icons.search),
-              tooltip: 'Search',
+              tooltip: context.tr('Search', 'بحث'),
               onPressed: onSearchTap,
             ),
             const SizedBox(width: 4),
-            InkWell(
+            Semantics(
+              label: context.tr('Settings', 'الإعدادات'),
+              button: true,
+              child: InkWell(
               customBorder: const CircleBorder(),
               onTap: onProfileTap,
               child: CircleAvatar(
@@ -47,6 +51,7 @@ class AppShellHeader extends StatelessWidget {
                 backgroundColor: colorScheme.primary,
                 child: Icon(Icons.person, size: 18, color: colorScheme.onPrimary),
               ),
+            ),
             ),
           ],
         ),
